@@ -1,0 +1,21 @@
+# Runtime-only image for GoReleaser dockers_v2: binaries are cross-compiled
+# natively by the Go toolchain (CGO_ENABLED=0); QEMU (via binfmt in CI) handles
+# non-native platforms during the buildx run. $TARGETPLATFORM is set by buildx
+# per platform; goreleaser lays out the docker context as <platform>/<binary>.
+#
+# This file is consumed by .goreleaser.yaml; for local dev container builds
+# use the standard Dockerfile.
+FROM alpine:3.22
+
+ARG TARGETPLATFORM
+
+RUN adduser -D -u 1000 whereis && mkdir -p /data && chown -R whereis /data
+
+COPY ${TARGETPLATFORM}/whereis /app/whereis
+
+USER whereis
+ENV WHEREIS_DB=/data/whereis.db
+ENV WHEREIS_ADDR=:8080
+EXPOSE 8080
+VOLUME ["/data"]
+ENTRYPOINT ["/app/whereis"]

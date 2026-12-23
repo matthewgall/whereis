@@ -1,0 +1,178 @@
+version: 2
+
+project_name: whereis
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: whereis
+    main: ./cmd/whereis
+    binary: whereis
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+    goos:
+      - linux
+      - darwin
+      - windows
+      - freebsd
+      - openbsd
+      - netbsd
+      - illumos
+    goarch:
+      - "386"
+      - amd64
+      - arm
+      - arm64
+      - loong64
+      - ppc64le
+      - riscv64
+      - s390x
+    goarm:
+      - "5"
+      - "6"
+      - "7"
+    ignore:
+      # darwin
+      - {goos: darwin, goarch: "386"}
+      - {goos: darwin, goarch: arm}
+      - {goos: darwin, goarch: loong64}
+      - {goos: darwin, goarch: ppc64le}
+      - {goos: darwin, goarch: riscv64}
+      - {goos: darwin, goarch: s390x}
+      # windows
+      - {goos: windows, goarch: arm}
+      - {goos: windows, goarch: loong64}
+      - {goos: windows, goarch: ppc64le}
+      - {goos: windows, goarch: riscv64}
+      - {goos: windows, goarch: s390x}
+      # freebsd
+      - {goos: freebsd, goarch: loong64}
+      - {goos: freebsd, goarch: ppc64le}
+      - {goos: freebsd, goarch: riscv64}
+      - {goos: freebsd, goarch: s390x}
+      # openbsd (no 386/arm/loong64/ppc64le/riscv64/s390x support in deps)
+      - {goos: openbsd, goarch: "386"}
+      - {goos: openbsd, goarch: arm}
+      - {goos: openbsd, goarch: loong64}
+      - {goos: openbsd, goarch: ppc64le}
+      - {goos: openbsd, goarch: riscv64}
+      - {goos: openbsd, goarch: s390x}
+      # netbsd (amd64 only in deps)
+      - {goos: netbsd, goarch: "386"}
+      - {goos: netbsd, goarch: arm}
+      - {goos: netbsd, goarch: arm64}
+      - {goos: netbsd, goarch: loong64}
+      - {goos: netbsd, goarch: ppc64le}
+      - {goos: netbsd, goarch: riscv64}
+      - {goos: netbsd, goarch: s390x}
+      # illumos (amd64 only)
+      - {goos: illumos, goarch: "386"}
+      - {goos: illumos, goarch: arm}
+      - {goos: illumos, goarch: arm64}
+      - {goos: illumos, goarch: loong64}
+      - {goos: illumos, goarch: ppc64le}
+      - {goos: illumos, goarch: riscv64}
+      - {goos: illumos, goarch: s390x}
+
+archives:
+  - id: whereis
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- title .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else if eq .Arch "386" }}i386
+      {{- else if eq .Arch "arm64" }}aarch64
+      {{- else if eq .Arch "arm" }}armv{{ .Arm }}
+      {{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - src: LICENSE
+        strip_parent: true
+      - src: README.md
+        strip_parent: true
+      - src: whereis.service
+        strip_parent: true
+      - src: config.example.yaml
+        strip_parent: true
+
+nfpms:
+  - id: whereis-packages
+    package_name: whereis
+    ids:
+      - whereis
+    formats:
+      - deb
+      - rpm
+      - apk
+    vendor: Matthew Gall
+    homepage: https://github.com/matthewgall/whereis
+    maintainer: Matthew Gall
+    description: >-
+      Self-hosted family location tracker. Ingests updates from OwnTracks,
+      Traccar and Home Assistant and shows everyone on a live map.
+    license: MIT
+    contents:
+      - src: whereis.service
+        dst: /lib/systemd/system/whereis.service
+      - src: config.example.yaml
+        dst: /etc/whereis/config.yaml.example
+        type: config
+      - dst: /var/lib/whereis
+        type: dir
+        file_info:
+          mode: 0750
+          owner: whereis
+          group: whereis
+    scripts:
+      postinstall: packaging/postinstall.sh
+      preremove: packaging/preremove.sh
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^style:"
+      - "^chore:"
+
+release:
+  github:
+    owner: matthewgall
+    name: whereis
+  draft: false
+  prerelease: auto
+  mode: replace
+
+dockers_v2:
+  - id: whereis-image
+    ids:
+      - whereis
+    dockerfile: Dockerfile.goreleaser
+    images:
+      - ghcr.io/matthewgall/whereis
+    tags:
+      - "{{ .Version }}"
+      - latest
+    platforms:
+      - linux/amd64
+      - linux/arm64
+      - linux/arm/v6
+      - linux/arm/v7
+      - linux/ppc64le
+      - linux/riscv64
+      - linux/s390x
+    flags:
+      - --pull
+      - --provenance=false

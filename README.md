@@ -131,6 +131,20 @@ sudo journalctl -u whereis -n 50
 
 ## Docker
 
+Pre-built multi-architecture images are published to GHCR on every release:
+
+```bash
+docker pull ghcr.io/matthewgall/whereis:latest
+docker run -d -p 8080:8080 -v $(pwd)/data:/data \
+  -e WHEREIS_SESSION_SECRET=$(openssl rand -hex 32) \
+  ghcr.io/matthewgall/whereis
+```
+
+Available architectures: `amd64`, `arm64`, `armv6`, `armv7`, `ppc64le`, `riscv64`,
+`s390x` (single manifest per tag — Docker picks yours automatically).
+
+To build locally instead:
+
 ```bash
 docker build -t whereis .
 docker run -d -p 8080:8080 -v $(pwd)/data:/data \
@@ -395,6 +409,35 @@ behind a reverse proxy or firewall.
 - The public map endpoint is intentionally unauthenticated. Keep the service
   behind your firewall or protect it at the reverse-proxy layer if you do not
   want the map to be public.
+
+## Releases
+
+Releases are automated with [GoReleaser](https://goreleaser.com) via the
+`Release` workflow. Publish a new version by tagging:
+
+```bash
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+The workflow then builds and attaches to the GitHub release:
+
+- **Binaries** for Linux (386, amd64, armv5–v7, arm64, loong64, ppc64le,
+  riscv64, s390x), macOS (Intel + Apple Silicon), Windows (386, amd64, arm64),
+  FreeBSD, OpenBSD, NetBSD and Illumos — compressed archives with checksums.
+- **Packages** (`.deb`, `.rpm`, `.apk`) bundling the binary, the systemd unit
+  and an example config; the post-install script creates the `whereis` user and
+  data directory.
+- **Multi-arch Docker images** pushed to `ghcr.io/matthewgall/whereis` via
+  Buildx + QEMU, tagged `{{version}}` and `latest`.
+
+Version metadata (`whereis -version`) is injected at build time from the tag.
+
+Test a release locally without publishing anything:
+
+```bash
+goreleaser release --snapshot --skip=publish --clean
+```
 
 ## Development
 
