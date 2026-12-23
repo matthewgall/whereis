@@ -1,0 +1,279 @@
+{{template "_layout" .}}
+{{define "head"}}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #map { height: 100%; width: 100%; }
+    :root { --nav-bg: rgba(255,255,255,0.96); --nav-text: #1f2937; --nav-link-bg: #2563eb; --nav-link-text: #fff; --empty-bg: #f3f4f6; --empty-text: #1f2937; --popup-bg: #fff; --popup-text: #111827; }
+    [data-theme="dark"] { --nav-bg: rgba(15,23,42,0.96); --nav-text: #f1f5f9; --nav-link-bg: #3b82f6; --nav-link-text: #fff; --empty-bg: #0f172a; --empty-text: #f1f5f9; --popup-bg: #1e293b; --popup-text: #f1f5f9; }
+    [data-theme="dark"] .leaflet-layer,
+    [data-theme="dark"] .leaflet-control-zoom a {
+      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+    [data-theme="dark"] .leaflet-popup-content-wrapper,
+    [data-theme="dark"] .leaflet-popup-tip {
+      background: var(--popup-bg);
+    }
+    [data-theme="dark"] .person-popup strong { color: var(--popup-text); }
+    [data-theme="dark"] .person-popup .updated { color: #94a3b8; }
+    [data-theme="dark"] .person-popup .privacy-note { color: #94a3b8; border-top-color: #334155; }
+    [data-theme="dark"] .leaflet-container a.leaflet-popup-close-button { color: #94a3b8; }
+    [data-theme="dark"] .leaflet-container a.leaflet-popup-close-button:hover { color: #f1f5f9; }
+    #nav {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 1000;
+      background: var(--nav-bg);
+      backdrop-filter: blur(4px);
+      padding: 0.75rem 1.25rem;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    #nav h1 { margin: 0; font-size: 1.15rem; font-weight: 600; color: var(--nav-text); }
+    #nav a {
+      font-size: 0.85rem; font-weight: 500; color: var(--nav-link-text); background: var(--nav-link-bg);
+      padding: 0.45rem 0.9rem; border-radius: 999px; text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    #nav a:hover { filter: brightness(0.9); }
+    #themeToggle {
+      background: transparent; border: 1px solid rgba(128,128,128,0.3); border-radius: 999px;
+      cursor: pointer; font-size: 1rem; padding: 0.35rem 0.6rem; margin-right: 0.5rem;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      padding: 0;
+      overflow: hidden;
+    }
+    .leaflet-popup-content {
+      margin: 0;
+      width: 220px !important;
+    }
+    .person-popup {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 14px 16px;
+    }
+    .person-popup .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .person-popup .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.4);
+    }
+    .person-popup strong {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #111827;
+    }
+    .person-popup .updated {
+      color: #6b7280;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+    .person-popup .privacy-note {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #f3f4f6;
+      color: #9ca3af;
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .person-popup .privacy-note::before {
+      content: "◎";
+      font-size: 0.9rem;
+    }
+    .muted { color: #6b7280; font-size: 0.8rem; }
+    #empty-state {
+      height: 100%; width: 100%; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; text-align: center;
+      background: var(--empty-bg); color: var(--empty-text); padding: 2rem;
+    }
+    #empty-state h2 { margin: 0 0 0.5rem; }
+    #empty-state p { margin: 0 0 1.5rem; color: #4b5563; max-width: 480px; }
+    #empty-state a { color: #2563eb; text-decoration: none; font-weight: 500; }
+    #nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    #nav > div { display: flex; align-items: center; gap: 1rem; }
+    #status {
+      font-size: 0.75rem; color: #6b7280;
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.9); padding: 4px 8px; border-radius: 6px;
+    }
+    #status-dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
+    #status.connected #status-dot { background: #22c55e; }
+    #status.disconnected #status-dot { background: #ef4444; }
+  </style>
+{{end}}
+{{define "content"}}
+  <nav id="nav">
+    <div>
+      <h1>{{or .SiteTitle "Where Is"}}</h1>
+      <a href="/admin">Admin</a>
+    </div>
+    <div>
+      <button type="button" id="themeToggle" onclick="toggleTheme()" title="Toggle dark mode">🌙</button>
+      <span id="status"><span id="status-dot"></span><span id="status-text">connecting...</span></span>
+    </div>
+  </nav>
+  {{if .HasLocations}}
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    const map = L.map('map', { zoomControl: false });
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const layers = {};
+
+    function updateStatus(connected, text) {
+      const el = document.getElementById('status');
+      const dotText = document.getElementById('status-text');
+      el.className = connected ? 'connected' : 'disconnected';
+      dotText.textContent = text;
+    }
+
+    function renderPeople(data) {
+      // Remove stale markers and circles.
+      Object.values(layers).forEach(l => {
+        map.removeLayer(l.marker);
+        if (l.circle) map.removeLayer(l.circle);
+      });
+      for (const key in layers) delete layers[key];
+
+      const markers = [];
+      data.forEach(person => {
+        if (!person.location) return;
+        const loc = person.location;
+        const [jLat, jLon] = jitteredLatLon(loc.lat, loc.lon, person.id);
+        const marker = L.circleMarker([jLat, jLon], {
+          radius: 12,
+          color: person.color,
+          fillColor: person.color,
+          fillOpacity: 0.9,
+        }).addTo(map);
+
+        let circle = null;
+        if (loc.accuracy > 0) {
+          circle = L.circle([jLat, jLon], {
+            radius: loc.accuracy,
+            color: person.color,
+            fillColor: person.color,
+            fillOpacity: 0.08,
+            weight: 1,
+          }).addTo(map);
+        }
+
+        layers[person.id] = { marker, circle };
+        const html = '<div class="person-popup">' +
+          '<div class="header">' +
+          '<span class="dot" style="background:' + escapeHtml(person.color) + '"></span>' +
+          '<strong>' + escapeHtml(person.name) + '</strong>' +
+          '</div>' +
+          '<div class="updated">' + escapeHtml(timeAgo(loc.timestamp)) + '</div>' +
+          (loc.obfuscated ? '<div class="privacy-note">Approximate location</div>' : '') +
+          '</div>';
+        marker.bindPopup(html);
+        markers.push([jLat, jLon]);
+      });
+
+      if (markers.length) {
+        map.fitBounds(L.latLngBounds(markers).pad(0.2));
+      } else {
+        map.setView([40.7128, -74.0060], 3);
+      }
+    }
+
+    async function loadLocations() {
+      try {
+        const res = await fetch('/api/locations');
+        if (!res.ok) throw new Error(res.statusText);
+        const data = await res.json();
+        renderPeople(data);
+      } catch (err) {
+        console.error('failed to load locations', err);
+      }
+    }
+
+    function connectEvents() {
+      const es = new EventSource('/api/events');
+      es.onopen = () => updateStatus(true, 'live');
+      es.onerror = () => updateStatus(false, 'reconnecting...');
+      es.onmessage = (e) => {
+        try {
+          const update = JSON.parse(e.data);
+          // Fetch full state to keep marker order and bounds consistent.
+          loadLocations();
+        } catch (err) {
+          console.error('failed to parse sse event', err);
+        }
+      };
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem('whereis-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = saved ? saved === 'dark' : prefersDark;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.getElementById('themeToggle').textContent = dark ? '☀️' : '🌙';
+    }
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('whereis-theme', next);
+      document.getElementById('themeToggle').textContent = next === 'dark' ? '☀️' : '🌙';
+    }
+
+    function jitteredLatLon(lat, lon, id) {
+      // Deterministically offset each person by a few meters so overlapping
+      // dots at the same location remain visible. The offset is derived from
+      // the person ID and is small enough to not mislead at typical zooms.
+      const meters = 12;
+      const angle = ((id * 137.508) % 360) * (Math.PI / 180);
+      const dLat = meters * Math.cos(angle) / 111320;
+      const dLon = meters * Math.sin(angle) / (111320 * Math.cos(lat * Math.PI / 180));
+      return [lat + dLat, lon + dLon];
+    }
+
+    function timeAgo(iso) {
+      const then = new Date(iso).getTime();
+      const now = Date.now();
+      const seconds = Math.max(0, Math.floor((now - then) / 1000));
+      if (seconds < 10) return 'just now';
+      if (seconds < 60) return seconds + 's ago';
+      const minutes = Math.floor(seconds / 60);
+      if (minutes < 60) return minutes + 'm ago';
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return hours + 'h ago';
+      const days = Math.floor(hours / 24);
+      return days + 'd ago';
+    }
+
+    initTheme();
+    loadLocations();
+    connectEvents();
+  </script>
+  {{else}}
+  <div id="empty-state">
+    <h2>No locations yet</h2>
+    <p>Add a person in the admin panel, create a device credential, then configure your phone or Home Assistant to send location updates.</p>
+    <a href="/admin">Open admin panel &rarr;</a>
+  </div>
+  {{end}}
+{{end}}

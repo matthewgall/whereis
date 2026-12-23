@@ -1,0 +1,563 @@
+{{define "admin-scripts"}}
+  <script src="https://cdn.jsdelivr.net/npm/@jaames/iro@5"></script>
+  <script>
+    const origin = window.location.origin;
+
+    let historyPersonId = null;
+    function openHistoryModal(personId, personName) {
+      historyPersonId = personId;
+      document.getElementById('historyPersonName').textContent = personName;
+      const now = new Date();
+      const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      document.getElementById('historyTo').value = toDateTimeLocal(now);
+      document.getElementById('historyFrom').value = toDateTimeLocal(yesterday);
+      document.getElementById('historyModal').classList.add('open');
+      loadHistory();
+    }
+    function closeHistoryModal(e) {
+      if (e && e.target !== document.getElementById('historyModal')) return;
+      document.getElementById('historyModal').classList.remove('open');
+      historyPersonId = null;
+    }
+    function toDateTimeLocal(d) {
+      const pad = n => n.toString().padStart(2, '0');
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+    async function loadHistory() {
+      if (!historyPersonId) return;
+      const fromVal = document.getElementById('historyFrom').value;
+      const toVal = document.getElementById('historyTo').value;
+      if (!fromVal || !toVal) return;
+      const params = new URLSearchParams();
+      params.set('from', new Date(fromVal).toISOString());
+      params.set('to', new Date(toVal).toISOString());
+      const locs = await getJSON('/api/admin/people/' + historyPersonId + '/history?' + params.toString());
+      const tbody = document.getElementById('historyTable');
+      if (locs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">No locations in this range.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = locs.map(loc => '<tr>' +
+        '<td>' + escapeHtml(new Date(loc.timestamp).toLocaleString()) + '</td>' +
+        '<td>' + loc.lat.toFixed(5) + ', ' + loc.lon.toFixed(5) + '</td>' +
+        '<td>' + (loc.accuracy ? Math.round(loc.accuracy) + 'm' : '-') + '</td>' +
+        '<td>' + escapeHtml(loc.source) + '</td>' +
+        '</tr>').join('');
+    }
+
+    let colorPicker = null;
+    function ensureColorPicker() {
+      if (colorPicker) return;
+      colorPicker = new iro.ColorPicker('#colorPicker', {
+        width: 280,
+        color: document.getElementById('personColor').value || '#3b82f6',
+        borderWidth: 1,
+        borderColor: '#e5e7eb',
+        layout: [
+          { component: iro.ui.Wheel },
+          { component: iro.ui.Slider, options: { sliderType: 'value' } },
+        ],
+      });
+    }
+
+    function updateColorSwatch() {
+      document.getElementById('colorSwatch').style.background = document.getElementById('personColor').value;
+    }
+
+    function openColorModal() {
+      ensureColorPicker();
+      colorPicker.color.set(document.getElementById('personColor').value);
+      document.getElementById('colorModal').classList.add('open');
+    }
+
+    function closeColorModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('colorModal').classList.remove('open');
+    }
+
+    function applyColor() {
+      document.getElementById('personColor').value = colorPicker.color.hexString;
+      updateColorSwatch();
+      closeColorModal();
+    }
+
+    updateColorSwatch();
+
+    function showToast(message, type) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + (type || '');
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem('whereis-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = saved ? saved === 'dark' : prefersDark;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.getElementById('themeToggle').textContent = dark ? '☀️' : '🌙';
+    }
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('whereis-theme', next);
+      document.getElementById('themeToggle').textContent = next === 'dark' ? '☀️' : '🌙';
+    }
+
+    function csrfHeader() {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? {'X-CSRF-Token': meta.content} : {};
+    }
+
+    async function getJSON(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    async function postJSON(path, body) {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', ...csrfHeader()},
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.status === 204 ? null : res.json();
+    }
+
+    async function patchJSON(path, body) {
+      const res = await fetch(path, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json', ...csrfHeader()},
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    async function del(path) {
+      const res = await fetch(path, {method: 'DELETE', headers: csrfHeader()});
+      if (!res.ok) throw new Error(await res.text());
+    }
+
+    function formatDate(d) {
+      if (!d) return 'never';
+      return new Date(d).toLocaleString();
+    }
+
+    async function loadPeople() {
+      const people = await getJSON('/api/admin/people');
+      const tbody = document.getElementById('peopleTable');
+      const select = document.getElementById('credPerson');
+      if (people.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No people added yet.</td></tr>';
+      } else {
+        tbody.innerHTML = people.map(p => '<tr>' +
+          '<td><code>' + p.id + '</code></td>' +
+          '<td>' + escapeHtml(p.name) + (p.hidden ? ' <span class="badge">hidden</span>' : '') + '</td>' +
+          '<td><span class="swatch" style="background:' + escapeHtml(p.color) + ';"></span></td>' +
+          '<td>' + (p.hidden ? 'No' : 'Yes') + '</td>' +
+          '<td>' + formatDate(p.created_at) + '</td>' +
+          '<td>' +
+          '<button class="secondary" onclick="togglePersonHidden(' + p.id + ', ' + !p.hidden + ')">' + (p.hidden ? 'Show' : 'Hide') + '</button> ' +
+          '<button class="secondary" onclick="openHistoryModal(' + p.id + ', \'' + escapeHtml(p.name).replace(/'/g, "&#39;") + '\')">History</button> ' +
+          '<button class="danger" onclick="deletePerson(' + p.id + ', \'' + escapeHtml(p.name).replace(/'/g, "&#39;") + '\')">Delete</button>' +
+          '</td>' +
+          '</tr>').join('');
+      }
+      select.innerHTML = '<option value="">Select...</option>' +
+        people.map(p => '<option value="' + p.id + '">' + escapeHtml(p.name) + '</option>').join('');
+      return people;
+    }
+
+    async function loadCredentials(people) {
+      const creds = await getJSON('/api/admin/credentials');
+      const map = Object.fromEntries(people.map(p => [p.id, p.name]));
+      const tbody = document.getElementById('credTable');
+      const hasCreds = creds.length > 0;
+      document.getElementById('deviceLocationsSection').style.display = hasCreds ? '' : 'none';
+      document.getElementById('integrationUrlsSection').style.display = hasCreds ? '' : 'none';
+
+      if (creds.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">No credentials created yet.</td></tr>';
+      } else {
+        tbody.innerHTML = creds.map(c => '<tr>' +
+          '<td>' + escapeHtml(c.label) + (c.is_test ? ' <span class="badge" style="background:#fef3c7;color:#92400e;">test</span>' : '') + '</td>' +
+          '<td>' + escapeHtml(map[c.person_id] || c.person_id) + '</td>' +
+          '<td><span class="badge ' + escapeHtml(c.provider) + '">' + escapeHtml(c.provider) + '</span></td>' +
+          '<td>' + (c.device_id ? '<code>' + escapeHtml(c.device_id) + '</code>' : '-') + '</td>' +
+          '<td>' + (c.is_test ? 'Yes' : 'No') + '</td>' +
+          '<td>' + formatDate(c.last_used) + '</td>' +
+          '<td>' +
+            '<button class="secondary" onclick="showEndpoints(' + c.person_id + ', null)">Endpoints</button>' +
+            (c.is_test ? '<button class="secondary" onclick="showTestLogs(' + c.id + ')">Test logs</button>' : '') +
+            '<button class="danger" onclick="deleteCredential(' + c.id + ', \'' + escapeHtml(c.label).replace(/'/g, "&#39;") + '\')">Delete</button>' +
+          '</td>' +
+          '</tr>').join('');
+      }
+    }
+
+    async function loadAdmins() {
+      const admins = await getJSON('/api/admin/admins');
+      const tbody = document.getElementById('adminTable');
+      if (admins.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="empty">No admins found.</td></tr>';
+      } else {
+        tbody.innerHTML = admins.map(a => '<tr>' +
+          '<td>' + escapeHtml(a.username) + '</td>' +
+          '<td>' + formatDate(a.created_at) + '</td>' +
+          '<td>' +
+          '<button class="secondary" onclick="changeAdminPassword(' + a.id + ', \'' + escapeHtml(a.username).replace(/'/g, "&#39;") + '\')">Change password</button> ' +
+          (admins.length > 1 ? '<button class="danger" onclick="deleteAdmin(' + a.id + ', \'' + escapeHtml(a.username).replace(/'/g, "&#39;") + '\')">Delete</button>' : '') +
+          '</td>' +
+          '</tr>').join('');
+      }
+    }
+
+    async function loadDeviceLocations() {
+      const locs = await getJSON('/api/admin/locations');
+      const tbody = document.getElementById('deviceLocations');
+      const withLoc = locs.filter(l => l.location);
+      if (withLoc.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No device locations yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = withLoc.map(l => {
+        const loc = l.location;
+        return '<tr>' +
+          '<td>' + escapeHtml(l.name) + '</td>' +
+          '<td>' + loc.lat.toFixed(5) + ', ' + loc.lon.toFixed(5) + '</td>' +
+          '<td>' + (loc.accuracy ? Math.round(loc.accuracy) + 'm' : '-') + '</td>' +
+          '<td>' + (loc.battery ? loc.battery + '%' : '-') + '</td>' +
+          '<td>' + formatDate(loc.timestamp) + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    async function refresh() {
+      const people = await loadPeople();
+      await loadCredentials(people);
+      await loadAdmins();
+      await loadDeviceLocations();
+      await loadRequestBin();
+      document.getElementById('url-owntracks').textContent =
+        origin + '/api/v1/owntracks\nAuthorization: Bearer <token>';
+      document.getElementById('url-traccar').textContent =
+        origin + '/api/v1/traccar?lat={lat}&lon={lon}&batt={batt}\nAuthorization: Bearer <token>';
+      document.getElementById('url-webhook').textContent =
+        origin + '/api/v1/webhook/{personID}?token=<token>';
+    }
+
+    async function loadRequestBin() {
+      const section = document.getElementById('requestBinSection');
+      if (!section || section.dataset.enabled !== 'true') {
+        if (section) section.style.display = 'none';
+        return;
+      }
+      section.style.display = '';
+      try {
+        const logs = await getJSON('/api/admin/request-bin');
+        const tbody = document.getElementById('requestBinTable');
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty">No captured requests yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = logs.map(l => '<tr>' +
+          '<td>' + formatDate(l.created_at) + '</td>' +
+          '<td><span class="badge">' + escapeHtml(l.method) + '</span></td>' +
+          '<td><code>' + escapeHtml(l.path) + (l.query ? '?' + escapeHtml(l.query) : '') + '</code></td>' +
+          '<td>' + escapeHtml(l.remote_addr) + '</td>' +
+          '</tr>').join('');
+        tbody.querySelectorAll('tr').forEach((row, i) => {
+          row.style.cursor = 'pointer';
+          row.addEventListener('click', () => showRequestBinDetail(logs[i]));
+        });
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function showRequestBinDetail(log) {
+      const container = document.getElementById('requestBinDetail');
+      container.innerHTML = '<p><strong>' + escapeHtml(log.method) + ' ' + escapeHtml(log.path) + '</strong></p>' +
+        '<p style="font-size:0.8rem;color:var(--muted);">' + formatDate(log.created_at) + ' &mdash; ' + escapeHtml(log.remote_addr) + '</p>' +
+        (log.query ? '<p><strong>Query:</strong> <code>' + escapeHtml(log.query) + '</code></p>' : '') +
+        '<p><strong>Headers:</strong></p><pre>' + escapeHtml(log.headers) + '</pre>' +
+        (log.body ? '<p><strong>Body:</strong></p><pre>' + escapeHtml(log.body) + '</pre>' : '');
+      document.getElementById('requestBinDetailModal').classList.add('open');
+    }
+
+    function closeRequestBinDetailModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('requestBinDetailModal').classList.remove('open');
+    }
+
+    async function clearRequestBin() {
+      openConfirmModal(
+        'Clear request bin',
+        'Delete all captured request bin logs? This cannot be undone.',
+        'Clear',
+        async () => {
+          try {
+            await del('/api/admin/request-bin');
+            showToast('Request bin cleared', 'success');
+            await loadRequestBin();
+          } catch (e) { showToast(e.message, 'error'); }
+        }
+      );
+    }
+
+    async function refreshRequestBin() {
+      await loadRequestBin();
+    }
+
+    async function copyUrl(id, btn) {
+      const text = document.getElementById(id).textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        const original = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = original;
+          btn.classList.remove('copied');
+        }, 1500);
+      } catch (err) {
+        console.error('copy failed', err);
+      }
+    }
+
+    async function createPerson() {
+      const name = document.getElementById('personName').value.trim();
+      const color = document.getElementById('personColor').value;
+      if (!name) return showToast('Name required', 'error');
+      try {
+        await postJSON('/api/admin/people', {name, color});
+        document.getElementById('personName').value = '';
+        showToast('Person added', 'success');
+        refresh();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    async function togglePersonHidden(id, hidden) {
+      try {
+        await patchJSON('/api/admin/people/' + id, {hidden});
+        showToast(hidden ? 'Person hidden from public map' : 'Person shown on public map', 'success');
+        refresh();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    async function deletePerson(id, name) {
+      openConfirmModal(
+        'Delete person',
+        'Are you sure you want to delete ' + (name || 'this person') + ' and all their location history? This cannot be undone.',
+        'Delete',
+        async () => {
+          try {
+            await del('/api/admin/people/' + id);
+            showToast('Person deleted', 'success');
+            refresh();
+          } catch (e) { showToast(e.message, 'error'); }
+        }
+      );
+    }
+
+    async function createCredential() {
+      const person_id = parseInt(document.getElementById('credPerson').value);
+      const label = document.getElementById('credLabel').value.trim();
+      const provider = document.getElementById('credProvider').value;
+      const device_id = document.getElementById('credDeviceID').value.trim();
+      const is_test = document.getElementById('credIsTest').checked;
+      if (!person_id || !label) return showToast('Person and label required', 'error');
+      try {
+        const res = await postJSON('/api/admin/credentials', {person_id, label, provider, device_id, is_test});
+        document.getElementById('newToken').style.display = 'block';
+        document.getElementById('newTokenValue').textContent = res.token;
+        document.getElementById('credLabel').value = '';
+        document.getElementById('credDeviceID').value = '';
+        document.getElementById('credIsTest').checked = false;
+        showToast('Credential created — copy the token now', 'success');
+        showEndpoints(res.credential.person_id, res.token);
+        refresh();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    function showEndpoints(personId, token) {
+      const tk = token ? token : '<token>';
+      const modal = document.getElementById('endpointModal');
+      const container = document.getElementById('modalUrls');
+      const urls = [
+        { name: 'OwnTracks', desc: 'HTTP mode endpoint', text: origin + '/api/v1/owntracks\nAuthorization: Bearer ' + tk },
+        { name: 'Traccar', desc: 'OSMAND-style GET request', text: origin + '/api/v1/traccar?lat={lat}&lon={lon}&batt={batt}\nAuthorization: Bearer ' + tk },
+        { name: 'Home Assistant Webhook', desc: 'POST JSON to this URL', text: origin + '/api/v1/webhook/' + personId + '?token=' + tk },
+      ];
+      container.innerHTML = urls.map(u => {
+        const display = u.text.replace(/\n/g, '<br>');
+        return '<div class="url-item"><h3>' + escapeHtml(u.name) + '</h3><p>' + escapeHtml(u.desc) + '</p>' +
+          '<div class="token-box">' + display + '</div>' +
+          '<div class="copy-row"><button class="copy" data-copy="' + escapeHtml(u.text) + '">Copy</button></div></div>';
+      }).join('');
+      container.querySelectorAll('button.copy').forEach(btn => {
+        btn.addEventListener('click', () => copyText(btn, btn.dataset.copy));
+      });
+      modal.classList.add('open');
+    }
+
+    function closeEndpointModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('endpointModal').classList.remove('open');
+    }
+
+    async function showTestLogs(credentialId) {
+      try {
+        const logs = await getJSON('/api/admin/credentials/' + credentialId + '/test-logs');
+        const container = document.getElementById('testLogContainer');
+        if (logs.length === 0) {
+          container.innerHTML = '<p class="empty">No test logs yet.</p>';
+        } else {
+          container.innerHTML = logs.map(l => '<div class="url-item" style="margin-bottom:1rem;">' +
+            '<h3>' + escapeHtml(l.method) + ' ' + escapeHtml(l.path) + ' <span class="badge" style="background:#dbeafe;color:#1e40af;">HTTP ' + (l.response_status || '-') + '</span></h3>' +
+            '<p style="font-size:0.75rem;color:var(--muted);">' + formatDate(l.created_at) + ' &mdash; ' + escapeHtml(l.remote_addr) + '</p>' +
+            (l.query ? '<p><strong>Query:</strong> <code>' + escapeHtml(l.query) + '</code></p>' : '') +
+            '<p><strong>Headers:</strong></p><pre>' + escapeHtml(l.headers) + '</pre>' +
+            (l.body ? '<p><strong>Body:</strong></p><pre>' + escapeHtml(l.body) + '</pre>' : '') +
+            '</div>').join('');
+        }
+        document.getElementById('testLogModal').classList.add('open');
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function closeTestLogModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('testLogModal').classList.remove('open');
+    }
+
+    async function copyText(btn, text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        const original = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1500);
+      } catch (err) {
+        console.error('copy failed', err);
+      }
+    }
+
+    async function deleteCredential(id, label) {
+      openConfirmModal(
+        'Delete credential',
+        'Are you sure you want to delete the credential "' + (label || 'this credential') + '"? This cannot be undone.',
+        'Delete',
+        async () => {
+          try {
+            await del('/api/admin/credentials/' + id);
+            showToast('Credential deleted', 'success');
+            refresh();
+          } catch (e) { showToast(e.message, 'error'); }
+        }
+      );
+    }
+
+    async function createAdmin() {
+      const username = document.getElementById('adminUser').value.trim();
+      const password = document.getElementById('adminPass').value;
+      if (!username || !password) return showToast('Username and password required', 'error');
+      try {
+        await postJSON('/api/admin/admins', {username, password});
+        document.getElementById('adminUser').value = '';
+        document.getElementById('adminPass').value = '';
+        showToast('Admin created', 'success');
+        refresh();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    let pendingAdminId = null;
+
+    function openConfirmModal(title, message, actionText, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      const btn = document.getElementById('confirmAction');
+      btn.textContent = actionText;
+      btn.onclick = () => { closeConfirmModal(); onConfirm(); };
+      document.getElementById('confirmModal').classList.add('open');
+    }
+    function closeConfirmModal(event) {
+      if (event && event.target !== document.getElementById('confirmModal')) return;
+      document.getElementById('confirmModal').classList.remove('open');
+    }
+
+    function openPasswordModal(id, username) {
+      pendingAdminId = id;
+      document.getElementById('passwordModalDesc').textContent = 'Set a new password for ' + username + '.';
+      document.getElementById('newPasswordInput').value = '';
+      document.getElementById('passwordModal').classList.add('open');
+      setTimeout(() => document.getElementById('newPasswordInput').focus(), 50);
+    }
+    function closePasswordModal(event) {
+      if (event && event.target !== document.getElementById('passwordModal')) return;
+      document.getElementById('passwordModal').classList.remove('open');
+      pendingAdminId = null;
+    }
+    async function submitPasswordChange() {
+      if (!pendingAdminId) return;
+      const password = document.getElementById('newPasswordInput').value;
+      if (!password) return showToast('Password required', 'error');
+      try {
+        await patchJSON('/api/admin/admins/' + pendingAdminId, {password});
+        closePasswordModal();
+        showToast('Password updated', 'success');
+        refresh();
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    async function changeAdminPassword(id, username) {
+      openPasswordModal(id, username);
+    }
+
+    async function deleteAdmin(id, username) {
+      openConfirmModal(
+        'Delete admin',
+        'Are you sure you want to delete ' + username + '? This cannot be undone.',
+        'Delete',
+        async () => {
+          try {
+            await del('/api/admin/admins/' + id);
+            showToast('Admin deleted', 'success');
+            refresh();
+          } catch (e) { showToast(e.message, 'error'); }
+        }
+      );
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML.replace(/"/g, '&quot;');
+    }
+
+    function initColorPresets() {
+      const presets = ['#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#d946ef', '#f43f5e', '#6b7280', '#000000'];
+      const container = document.getElementById('colorPresets');
+      presets.forEach(c => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = c;
+        btn.style.background = c;
+        btn.onclick = () => {
+          if (colorPicker) colorPicker.color.set(c);
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    initColorPresets();
+    initTheme();
+    refresh();
+  </script>
+{{end}}

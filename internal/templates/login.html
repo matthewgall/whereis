@@ -1,0 +1,85 @@
+{{define "head"}}
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f3f4f6;
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem;
+    }
+    .card {
+      background: #fff;
+      width: 100%;
+      max-width: 360px;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+    .card h1 {
+      margin: 0 0 1.5rem;
+      font-size: 1.35rem;
+      text-align: center;
+    }
+    .field { margin-bottom: 1rem; }
+    .field:last-of-type { margin-bottom: 0; }
+    label {
+      display: block;
+      margin-bottom: 0.35rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #374151;
+    }
+    input {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+    }
+    button {
+      width: 100%;
+      margin-top: 0.5rem;
+      padding: 0.7rem;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .error {
+      margin-top: 1rem;
+      padding: 0.6rem 0.75rem;
+      background: #fef2f2;
+      color: #b91c1c;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+  </style>
+{{end}}
+{{define "content"}}
+  <div class="card">
+    <form method="post" action="/admin/login">
+      <h1>{{or .SiteTitle "Where Is"}} Admin</h1>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" placeholder="admin" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" placeholder="••••••••" required>
+      </div>
+      <button type="submit">Sign in</button>
+      {{if .Error}}<div class="error">{{.Error}}</div>{{end}}
+    </form>
+  </div>
+{{end}}

@@ -1,0 +1,34 @@
+# Example Where Is configuration file.
+# Copy to config.yaml and adjust as needed.
+
+addr: "127.0.0.1:8080"
+db: "whereis.db"
+secure_cookies: false
+site_title: "Where Is"
+stale_timeout: 30m
+obfuscate_public_locations: true
+public_location_precision: 3
+public_map_requires_auth: false
+location_history_retention: 2160h
+
+# If running behind a trusted reverse proxy, list its CIDRs here so
+# X-Forwarded-For is used for rate-limiting. Leave empty to use the direct
+# TCP peer address.
+# trusted_proxies:
+#   - "10.0.0.0/8"
+#   - "192.168.0.0/16"
+
+# Enable an unauthenticated /api/v1/bin/* endpoint that captures raw requests.
+# Useful for exploring unknown clients. Off by default for security.
+request_bin_enabled: false
+
+# Generate a strong secret and set it here:
+# session_secret: "change-me-to-a-64-char-hex-string"
+
+rate_limit:
+  login:
+    rate: 0.2   # 1 request per 5 seconds on average
+    burst: 5    # allow a small burst
+  ingest:
+    rate: 10    # 10 location reports per second on average
+    burst: 20   # allow bursts up to 20

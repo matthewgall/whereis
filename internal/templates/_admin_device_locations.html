@@ -1,0 +1,12 @@
+{{define "admin-device-locations"}}
+    <section id="deviceLocationsSection" style="display:none;">
+      <h2>Device Locations</h2>
+      <p class="desc">Latest location per device credential. Stale locations (older than the configured timeout) are hidden.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Person</th><th>Coordinates</th><th>Accuracy</th><th>Battery</th><th>Updated</th></tr></thead>
+          <tbody id="deviceLocations"><tr><td colspan="5" class="empty">No device locations yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+{{end}}

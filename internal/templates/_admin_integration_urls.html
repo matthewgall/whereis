@@ -1,0 +1,26 @@
+{{define "admin-integration-urls"}}
+    <section id="integrationUrlsSection" style="display:none;">
+      <h2>Integration URLs</h2>
+      <p class="desc">Use these endpoints in your apps. Replace <code>&lt;token&gt;</code> with a device credential.</p>
+      <div class="url-list" id="integrationUrls">
+        <div class="url-item">
+          <h3>OwnTracks</h3>
+          <p>HTTP mode endpoint. Send location reports as JSON.</p>
+          <pre id="url-owntracks"></pre>
+          <div class="copy-row"><button class="copy" onclick="copyUrl('url-owntracks', this)">Copy</button></div>
+        </div>
+        <div class="url-item">
+          <h3>Traccar</h3>
+          <p>OSMAND-style GET request. Useful for GPS trackers.</p>
+          <pre id="url-traccar"></pre>
+          <div class="copy-row"><button class="copy" onclick="copyUrl('url-traccar', this)">Copy</button></div>
+        </div>
+        <div class="url-item">
+          <h3>Home Assistant Webhook</h3>
+          <p>POST JSON to this URL. Replace <code>{personID}</code> with the person's numeric ID.</p>
+          <pre id="url-webhook"></pre>
+          <div class="copy-row"><button class="copy" onclick="copyUrl('url-webhook', this)">Copy</button></div>
+        </div>
+      </div>
+    </section>
+{{end}}

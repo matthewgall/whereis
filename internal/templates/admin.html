@@ -1,0 +1,13 @@
+{{define "head"}}{{template "admin-head" .}}{{end}}
+{{define "content"}}
+{{template "admin-header" .}}
+  <main>
+{{template "admin-people" .}}
+{{template "admin-credentials" .}}
+{{template "admin-admins" .}}
+{{template "admin-device-locations" .}}
+{{template "admin-integration-urls" .}}
+{{template "admin-request-bin" .}}
+  </main>
+{{template "admin-scripts" .}}
+{{end}}

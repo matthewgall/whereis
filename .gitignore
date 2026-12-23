@@ -1,0 +1,25 @@
+# Build artifacts
+/whereis
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.out
+*.coverprofile
+
+# SQLite databases
+*.db
+*.db-shm
+*.db-wal
+
+# Local configuration (may contain secrets)
+config.yml
+config.yaml
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

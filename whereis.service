@@ -1,0 +1,36 @@
+[Unit]
+Description=Where Is - Family Location Tracker
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=whereis
+Group=whereis
+WorkingDirectory=/var/lib/whereis
+ExecStart=/usr/local/bin/whereis
+Restart=on-failure
+RestartSec=5
+
+# Logging
+StandardOutput=append:/var/log/whereis/stdout.log
+StandardError=append:/var/log/whereis/stderr.log
+LogsDirectory=whereis
+LogsDirectoryMode=0755
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+ReadWritePaths=/var/lib/whereis
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

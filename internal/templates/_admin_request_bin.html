@@ -1,0 +1,23 @@
+{{define "admin-request-bin"}}
+    <section id="requestBinSection" data-enabled="{{.RequestBinEnabled}}" style="display:none;">
+      <h2>Request Bin</h2>
+      <p class="desc">Captured requests to <code>/api/v1/bin/*</code>. Newest first. The request bin is unauthenticated, so keep it disabled when not in use.</p>
+      <div class="form-row" style="justify-content:flex-end;margin-bottom:0.75rem;">
+        <button class="secondary" onclick="refreshRequestBin()">Refresh</button>
+        <button class="danger" onclick="clearRequestBin()">Clear all</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Remote</th></tr></thead>
+          <tbody id="requestBinTable"><tr><td colspan="4" class="empty">No captured requests yet.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="modal-overlay" id="requestBinDetailModal" onclick="closeRequestBinDetailModal(event)">
+        <div class="modal" onclick="event.stopPropagation()" style="max-width: 800px;">
+          <button class="close" onclick="closeRequestBinDetailModal()">&times;</button>
+          <h2>Request details</h2>
+          <div id="requestBinDetail"></div>
+        </div>
+      </div>
+    </section>
+{{end}}
