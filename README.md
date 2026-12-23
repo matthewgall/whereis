@@ -23,6 +23,9 @@ device credentials, and integration endpoints.
   session cookies, CSRF protection, and brute-force tarpit on login.
 - **Admin tools**: manage people, device credentials, and admins; view per-device
   locations; browse per-person location history.
+- **Home Assistant export**: a token-protected `GET /api/ha/people` feed lets HA
+  pull everyone back onto its own map as native device trackers for automations
+  (no MQTT or custom integration required).
 - **Dark mode**: toggle on both the public map and admin panel.
 - **Health endpoint**: `GET /healthz` for reverse-proxy and systemd health checks.
 - **SQLite storage** with WAL mode, automatic schema migrations, and configurable
@@ -86,6 +89,7 @@ Configuration precedence (highest first):
 | `WHEREIS_LOCATION_HISTORY_RETENTION` | (n/a)   | `2160h`      | How long to keep location history    |
 | `WHEREIS_TRUSTED_PROXY`              | `-trusted-proxy` | (none) | Comma-separated trusted proxy CIDRs  |
 | `WHEREIS_REQUEST_BIN_ENABLED`        | `-request-bin`   | `false`| Enable unauthenticated request bin   |
+| `WHEREIS_HA_READ_TOKEN`              | (n/a)              | (none)       | Bearer token for HA `GET /api/ha/people` |
 
 See `config.example.yaml` for a complete config file template.
 
@@ -285,6 +289,83 @@ This fires whenever Home Assistant receives a location update from the mobile ap
 #### 4. Sending updates for everyone
 
 Create one `rest_command` per person and one automation per person, or use a single automation with `choose` / `repeat` if you prefer.
+
+### Exposing people back to Home Assistant (pull)
+
+whereis can also be a *source* for Home Assistant so your family appears on the
+HA map and you can build automations on top of them. HA reads a JSON endpoint
+via a REST sensor, and template `device_tracker` entities turn each person into
+a native map marker with full presence semantics (home / not_home / zones). This
+needs no MQTT and no custom integration.
+
+**1. Set a read token.** Generate one and add it to your config (or set
+`WHEREIS_HA_READ_TOKEN`):
+
+```bash
+openssl rand -hex 32
+```
+
+```yaml
+# config.yaml
+ha_read_token: "paste-the-token-here"
+```
+
+**2. Add the REST sensor** to Home Assistant (`configuration.yaml`):
+
+```yaml
+rest:
+  - resource: "https://your-domain.example.com/api/ha/people"
+    headers:
+      Authorization: "Bearer paste-the-token-here"
+    scan_interval: 30
+    sensor:
+      - name: "Where Is people feed"
+        value_template: "{{ value_json.count }}"
+        json_attributes:
+          - people
+          - updated
+```
+
+This creates `sensor.where_is_people_feed` whose `people` attribute is a list of
+`{ name, slug, has_location, latitude, longitude, accuracy, battery, ... }`.
+
+**3. Turn people into device trackers** (these show on the HA map and are
+automatable). Add one block per person, keyed by the `slug` returned by the
+endpoint (lowercased name with non-alphanumerics as underscores):
+
+```yaml
+template:
+  - device_tracker:
+      - name: "Alice"
+        unique_id: whereis_alice
+        icon: mdi:account
+        latitude: >
+          {% set p = state_attr('sensor.where_is_people_feed', 'people')
+                    | selectattr('slug', 'eq', 'alice_smith') | first %}
+          {{ p.latitude if p and p.has_location else none }}
+        longitude: >
+          {% set p = state_attr('sensor.where_is_people_feed', 'people')
+                    | selectattr('slug', 'eq', 'alice_smith') | first %}
+          {{ p.longitude if p and p.has_location else none }}
+        attributes:
+          battery: >
+            {% set p = state_attr('sensor.where_is_people_feed', 'people')
+                      | selectattr('slug', 'eq', 'alice_smith') | first %}
+            {{ p.battery if p and p.has_location else none }}
+```
+
+After a restart (or a template reload), `device_tracker.alice` appears on the
+HA map and can be used in automations like any other tracker — for example as a
+`zone` trigger or in `device_tracker` state conditions.
+
+Notes:
+
+- Coordinates from `/api/ha/people` are always **full precision**; public map
+  obfuscation does not apply to this endpoint.
+- The token reader sees **every** person, including ones hidden from the public
+  map, since Home Assistant is a trusted private consumer.
+- If `ha_read_token` is unset, the endpoint only responds to logged-in admin
+  sessions (handy for a quick browser check at `/api/ha/people`).
 
 ## Request bin (for exploring new clients)
 

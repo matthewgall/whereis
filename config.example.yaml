@@ -22,6 +22,13 @@ location_history_retention: 2160h
 # Useful for exploring unknown clients. Off by default for security.
 request_bin_enabled: false
 
+# Static bearer token that lets Home Assistant poll GET /api/ha/people.
+# Generate one (e.g. `openssl rand -hex 32`) and use it in the HA REST sensor's
+# Authorization header. Leave unset to disable token access (the endpoint then
+# only responds to logged-in admin sessions). Also settable via
+# WHEREIS_HA_READ_TOKEN.
+# ha_read_token: "paste-a-random-token-here"
+
 # Generate a strong secret and set it here:
 # session_secret: "change-me-to-a-64-char-hex-string"
 

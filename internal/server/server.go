@@ -13,11 +13,11 @@ import (
 
 // Server holds dependencies and HTTP handlers.
 type Server struct {
-	store     *store.Store
-	cfg       config.Config
-	templates *templates.Templates
+	store       *store.Store
+	cfg         config.Config
+	templates   *templates.Templates
 	broadcaster *Broadcaster
-	logger    *slog.Logger
+	logger      *slog.Logger
 }
 
 // NewServer wires up routes and templates.
@@ -63,6 +63,9 @@ func NewServer(db *store.Store, cfg config.Config) (http.Handler, error) {
 	mux.Handle("POST /api/v1/owntracks", ingestLimiter.Middleware(http.HandlerFunc(s.requireDeviceAuth(s.handleOwnTracks))))
 	mux.Handle("POST /api/v1/traccar", ingestLimiter.Middleware(http.HandlerFunc(s.handleTraccar)))
 	mux.Handle("POST /api/v1/webhook/{personID}", ingestLimiter.Middleware(http.HandlerFunc(s.handleWebhook)))
+
+	// Home Assistant read endpoint (static bearer token or admin session).
+	mux.Handle("GET /api/ha/people", ingestLimiter.Middleware(http.HandlerFunc(s.handleAPIHAStatus)))
 
 	// Admin login page, rate-limited per IP.
 	mux.Handle("GET /admin/login", loginLimiter.Middleware(http.HandlerFunc(s.handleLoginPage)))

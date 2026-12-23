@@ -25,13 +25,14 @@ type Config struct {
 	LocationHistoryRetention time.Duration `yaml:"location_history_retention"`
 	TrustedProxies           []string      `yaml:"trusted_proxies"`
 	RequestBinEnabled        bool          `yaml:"request_bin_enabled"`
+	HAReadToken              string        `yaml:"ha_read_token"`
 
 	RateLimit RateLimit `yaml:"rate_limit"`
 }
 
 // RateLimit holds rate-limiter settings.
 type RateLimit struct {
-	Login Rate `yaml:"login"`
+	Login  Rate `yaml:"login"`
 	Ingest Rate `yaml:"ingest"`
 }
 
@@ -55,7 +56,7 @@ func Defaults() Config {
 		LocationHistoryRetention: 90 * 24 * time.Hour, // 90 days
 		RequestBinEnabled:        false,
 		RateLimit: RateLimit{
-			Login: Rate{Rate: 0.2, Burst: 5},  // 1 per 5s, burst 5
+			Login:  Rate{Rate: 0.2, Burst: 5}, // 1 per 5s, burst 5
 			Ingest: Rate{Rate: 10, Burst: 20}, // 10 per second, burst 20
 		},
 	}
@@ -131,5 +132,8 @@ func ApplyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("WHEREIS_REQUEST_BIN_ENABLED"); v == "true" || v == "1" {
 		cfg.RequestBinEnabled = true
+	}
+	if v := os.Getenv("WHEREIS_HA_READ_TOKEN"); v != "" {
+		cfg.HAReadToken = v
 	}
 }
