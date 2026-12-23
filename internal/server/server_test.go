@@ -477,9 +477,9 @@ func TestCreatePersonValidation(t *testing.T) {
 	cookies, csrf := login(t, srv)
 
 	cases := []struct {
-		name  string
-		body  map[string]any
-		code  int
+		name string
+		body map[string]any
+		code int
 	}{
 		{"missing name", map[string]any{"color": "#ff0000"}, http.StatusBadRequest},
 		{"invalid color", map[string]any{"name": "Dave", "color": "red"}, http.StatusBadRequest},
@@ -798,7 +798,7 @@ func TestOwnTracksIngestion(t *testing.T) {
 		t.Fatalf("create credential failed: %d %s", rec.Code, rec.Body.String())
 	}
 	var credResp struct {
-		Token      string           `json:"token"`
+		Token      string                 `json:"token"`
 		Credential store.DeviceCredential `json:"credential"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &credResp); err != nil {
@@ -957,7 +957,6 @@ func TestWebhookIngestion(t *testing.T) {
 		t.Fatalf("expected source webhook, got %s", locs[0].Location.Source)
 	}
 }
-
 
 func TestInvalidCoordinatesRejected(t *testing.T) {
 	_, srv := newTestServer(t)

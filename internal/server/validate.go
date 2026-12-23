@@ -7,7 +7,7 @@ import (
 )
 
 var (
-	hexColorRe   = regexp.MustCompile(`^#([0-9A-Fa-f]{6})$`)
+	hexColorRe     = regexp.MustCompile(`^#([0-9A-Fa-f]{6})$`)
 	validProviders = map[string]bool{"owntracks": true, "traccar": true, "webhook": true}
 )
 

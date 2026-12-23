@@ -36,15 +36,15 @@ type PersonLocation struct {
 // DeviceCredential limits inbound location updates to a specific
 // device/app integration and maps reports to a Person.
 type DeviceCredential struct {
-	ID       int64  `json:"id"`
-	PersonID int64  `json:"person_id"`
-	Label    string `json:"label"`
-	Username string `json:"username,omitempty"`
-	Token    string `json:"token,omitempty"`
-	Provider string `json:"provider"`
-	DeviceID string `json:"device_id,omitempty"`
-	IsTest   bool   `json:"is_test"`
-	LastUsed *time.Time `json:"last_used,omitempty"`
+	ID        int64      `json:"id"`
+	PersonID  int64      `json:"person_id"`
+	Label     string     `json:"label"`
+	Username  string     `json:"username,omitempty"`
+	Token     string     `json:"token,omitempty"`
+	Provider  string     `json:"provider"`
+	DeviceID  string     `json:"device_id,omitempty"`
+	IsTest    bool       `json:"is_test"`
+	LastUsed  *time.Time `json:"last_used,omitempty"`
 	CreatedAt time.Time  `json:"created_at"`
 }
 

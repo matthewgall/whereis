@@ -490,7 +490,7 @@ func TestTestCredentialAndLogs(t *testing.T) {
 		Method:         "POST",
 		Path:           "/api/v1/owntracks",
 		Query:          "",
-		Headers:        `{"Content-Type":["application/json"]}` ,
+		Headers:        `{"Content-Type":["application/json"]}`,
 		Body:           `{"_type":"location","lat":1,"lon":2}`,
 		ResponseStatus: 204,
 		RemoteAddr:     "192.0.2.1",
