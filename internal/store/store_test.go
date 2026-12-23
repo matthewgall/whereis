@@ -402,7 +402,7 @@ func TestDeviceCredential(t *testing.T) {
 
 func TestAdminLifecycle(t *testing.T) {
 	s := newTestStore(t)
-	if err := s.CreateAdmin(context.Background(), "admin", "secret123"); err != nil {
+	if err := s.CreateAdmin(context.Background(), "admin", "unit-test-password"); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 
@@ -418,7 +418,7 @@ func TestAdminLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get admin: %v", err)
 	}
-	if !CheckPassword("secret123", admin.PasswordHash) {
+	if !CheckPassword("unit-test-password", admin.PasswordHash) {
 		t.Fatal("password verification failed")
 	}
 	if CheckPassword("wrong", admin.PasswordHash) {
@@ -428,7 +428,7 @@ func TestAdminLifecycle(t *testing.T) {
 
 func TestSessionLifecycle(t *testing.T) {
 	s := newTestStore(t)
-	if err := s.CreateAdmin(context.Background(), "admin", "secret123"); err != nil {
+	if err := s.CreateAdmin(context.Background(), "admin", "unit-test-password"); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 

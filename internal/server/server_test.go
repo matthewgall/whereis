@@ -21,7 +21,7 @@ func newTestServer(t *testing.T) (*store.Store, http.Handler) {
 	t.Helper()
 	cfg := config.Defaults()
 	cfg.DBPath = t.TempDir() + "/test.db"
-	cfg.SessionSecret = "test-secret-32-bytes-long-ok!!"
+	cfg.SessionSecret = "unit-test-session-secret"
 	cfg.SiteTitle = "Where Is"
 	cfg.StaleTimeout = 30 * time.Minute
 	cfg.ObfuscatePublicLocations = false
@@ -33,7 +33,7 @@ func newTestServer(t *testing.T) (*store.Store, http.Handler) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	if err := db.CreateAdmin(context.Background(), "admin", "secret123"); err != nil {
+	if err := db.CreateAdmin(context.Background(), "admin", "unit-test-password"); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
 
@@ -46,7 +46,7 @@ func newTestServer(t *testing.T) (*store.Store, http.Handler) {
 
 func login(t *testing.T, srv http.Handler) ([]*http.Cookie, string) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=secret123"))
+	req := httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=unit-test-password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -178,7 +178,7 @@ func TestPublicMapWithLocations(t *testing.T) {
 func TestPublicMapRequiresAuth(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.DBPath = t.TempDir() + "/test.db"
-	cfg.SessionSecret = "test-secret-32-bytes-long-ok!!"
+	cfg.SessionSecret = "unit-test-session-secret"
 	cfg.SiteTitle = "Where Is"
 	cfg.ObfuscatePublicLocations = false
 	cfg.PublicMapRequiresAuth = true
@@ -501,7 +501,7 @@ func TestAdminDeleteAndUpdate(t *testing.T) {
 	cookies, csrf := login(t, srv)
 
 	// Create a second admin.
-	body, _ := json.Marshal(map[string]any{"username": "bob", "password": "bobpass123"})
+	body, _ := json.Marshal(map[string]any{"username": "bob", "password": "unit-test-password-bob"})
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/admins", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-CSRF-Token", csrf)
@@ -524,7 +524,7 @@ func TestAdminDeleteAndUpdate(t *testing.T) {
 	bobID := admins[1].ID
 
 	// Change bob's password.
-	body, _ = json.Marshal(map[string]any{"password": "newpass123"})
+	body, _ = json.Marshal(map[string]any{"password": "unit-test-password-new"})
 	req = httptest.NewRequest(http.MethodPatch, "/api/admin/admins/"+strconv.FormatInt(bobID, 10), bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-CSRF-Token", csrf)
@@ -720,7 +720,7 @@ func TestSSEEvents(t *testing.T) {
 func TestRateLimiting(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.DBPath = t.TempDir() + "/test.db"
-	cfg.SessionSecret = "test-secret-32-bytes-long-ok!!"
+	cfg.SessionSecret = "unit-test-session-secret"
 	cfg.RateLimit.Login.Rate = 1
 	cfg.RateLimit.Login.Burst = 1
 	cfg.RateLimit.Ingest.Rate = 1
@@ -731,7 +731,7 @@ func TestRateLimiting(t *testing.T) {
 		t.Fatalf("new store: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	_ = db.CreateAdmin(context.Background(), "admin", "secret123")
+	_ = db.CreateAdmin(context.Background(), "admin", "unit-test-password")
 
 	srv, err := NewServer(db, cfg)
 	if err != nil {
@@ -739,7 +739,7 @@ func TestRateLimiting(t *testing.T) {
 	}
 
 	t.Run("login rate limited", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=secret123"))
+		req := httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=unit-test-password"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
@@ -748,7 +748,7 @@ func TestRateLimiting(t *testing.T) {
 		}
 
 		// Second request from same IP should be rate limited.
-		req = httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=secret123"))
+		req = httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=unit-test-password"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec = httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
@@ -1110,7 +1110,7 @@ func TestPersonHistoryInvalidRange(t *testing.T) {
 func TestTrustedProxyRateLimit(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.DBPath = t.TempDir() + "/test.db"
-	cfg.SessionSecret = "test-secret-32-bytes-long-ok!!"
+	cfg.SessionSecret = "unit-test-session-secret"
 	cfg.RateLimit.Login.Rate = 1
 	cfg.RateLimit.Login.Burst = 1
 	cfg.TrustedProxies = []string{"192.0.2.1/32"}
@@ -1120,7 +1120,7 @@ func TestTrustedProxyRateLimit(t *testing.T) {
 		t.Fatalf("new store: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	_ = db.CreateAdmin(context.Background(), "admin", "secret123")
+	_ = db.CreateAdmin(context.Background(), "admin", "unit-test-password")
 
 	srv, err := NewServer(db, cfg)
 	if err != nil {
@@ -1128,7 +1128,7 @@ func TestTrustedProxyRateLimit(t *testing.T) {
 	}
 
 	makeReq := func(xff string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=secret123"))
+		req := httptest.NewRequest(http.MethodPost, "/admin/login", bytes.NewBufferString("username=admin&password=unit-test-password"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("X-Forwarded-For", xff)
 		rec := httptest.NewRecorder()

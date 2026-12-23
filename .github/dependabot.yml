@@ -1,3 +1,6 @@
+# Dependabot version updates for Go modules and Docker base images.
+# Minor/patch bumps are grouped into a single PR per ecosystem; major
+# bumps arrive as separate PRs for careful review.
 version: 2
 updates:
   - package-ecosystem: gomod
