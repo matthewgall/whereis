@@ -1,8 +1,24 @@
-# Dependabot version updates for Go modules and Docker base images.
-# Minor/patch bumps are grouped into a single PR per ecosystem; major
-# bumps arrive as separate PRs for careful review.
+# Dependabot version updates for GitHub Actions, Go modules and Docker base
+# images. Go/Docker minor+patch bumps are grouped into a single PR per
+# ecosystem; majors arrive separately for careful review. Actions updates are
+# all grouped (their vN tags rarely break, and one PR per week stays tidy).
 version: 2
 updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      time: "06:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "ci"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
   - package-ecosystem: gomod
     directory: "/"
     schedule:
