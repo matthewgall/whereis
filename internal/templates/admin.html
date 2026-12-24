@@ -2,13 +2,15 @@
 {{define "content"}}
 {{template "admin-header" .}}
   <main>
+{{template "admin-tabs" .}}
 {{template "admin-people" .}}
 {{template "admin-credentials" .}}
 {{template "admin-admins" .}}
 {{template "admin-device-locations" .}}
 {{template "admin-integration-urls" .}}
-{{template "admin-request-bin" .}}
-{{template "admin-update" .}}
+{{if .RequestBinEnabled}}{{template "admin-request-bin" .}}{{end}}
+{{if .UpdateEnabled}}{{template "admin-update" .}}{{end}}
+{{template "admin-modals" .}}
   </main>
 {{template "admin-scripts" .}}
 {{end}}

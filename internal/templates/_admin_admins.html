@@ -1,17 +1,19 @@
 {{define "admin-admins"}}
-    <section>
-      <h2>Admins</h2>
-      <p class="desc">Manage users who can access this admin panel.</p>
-      <div class="form-row">
-        <div class="field"><label>Username</label><input id="adminUser" placeholder="dad"></div>
-        <div class="field"><label>Password</label><input id="adminPass" type="password"></div>
-        <button class="action" onclick="createAdmin()">Add admin</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Username</th><th>Created</th><th></th></tr></thead>
-          <tbody id="adminTable"><tr><td colspan="3" class="empty">No admins found.</td></tr></tbody>
-        </table>
-      </div>
-    </section>
+    <div class="tab-panel" id="panel-admins">
+      <section>
+        <h2>Admins</h2>
+        <p class="desc">Manage users who can access this admin panel.</p>
+        <div class="form-row">
+          <div class="field"><label>Username</label><input id="adminUser" placeholder="dad"></div>
+          <div class="field"><label>Password</label><input id="adminPass" type="password"></div>
+          <button class="action" onclick="createAdmin()">Add admin</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Username</th><th>Created</th><th></th></tr></thead>
+            <tbody id="adminTable"><tr><td colspan="3" class="empty">No admins found.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 {{end}}

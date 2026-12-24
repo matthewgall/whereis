@@ -1,40 +1,23 @@
 {{define "admin-people"}}
-    <section>
-      <h2>People</h2>
-      <p class="desc">Add each family member you want to track on the map.</p>
-      <div class="form-row">
-        <div class="field"><label>Name</label><input id="personName" placeholder="Mom"></div>
-        <div class="field">
-          <label>Color</label>
-          <button type="button" class="color-swatch-btn" id="colorSwatch" onclick="openColorModal()"></button>
-          <input id="personColor" type="hidden" value="#3b82f6">
-        </div>
-        <button class="action" onclick="createPerson()">Add person</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>ID</th><th>Name</th><th>Color</th><th>Visible</th><th>Created</th><th></th></tr></thead>
-          <tbody id="peopleTable"><tr><td colspan="6" class="empty">No people added yet.</td></tr></tbody>
-        </table>
-      </div>
-
-      <div class="modal-overlay" id="historyModal" onclick="closeHistoryModal(event)">
-        <div class="modal" onclick="event.stopPropagation()">
-          <button class="close" onclick="closeHistoryModal()">&times;</button>
-          <h2>Location History</h2>
-          <p class="desc" id="historyPersonName"></p>
-          <div class="form-row">
-            <div class="field"><label>From</label><input type="datetime-local" id="historyFrom"></div>
-            <div class="field"><label>To</label><input type="datetime-local" id="historyTo"></div>
-            <button class="action" onclick="loadHistory()">Load</button>
+    <div class="tab-panel active" id="panel-people">
+      <section>
+        <h2>People</h2>
+        <p class="desc">Add each family member you want to track on the map.</p>
+        <div class="form-row">
+          <div class="field"><label>Name</label><input id="personName" placeholder="Mom"></div>
+          <div class="field">
+            <label>Color</label>
+            <button type="button" class="color-swatch-btn" id="colorSwatch" onclick="openColorModal()"></button>
+            <input id="personColor" type="hidden" value="#3b82f6">
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Time</th><th>Coordinates</th><th>Accuracy</th><th>Source</th></tr></thead>
-              <tbody id="historyTable"><tr><td colspan="4" class="empty">Select a range and click Load.</td></tr></tbody>
-            </table>
-          </div>
+          <button class="action" onclick="createPerson()">Add person</button>
         </div>
-      </div>
-    </section>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Color</th><th>Visible</th><th>Created</th><th></th></tr></thead>
+            <tbody id="peopleTable"><tr><td colspan="6" class="empty">No people added yet.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 {{end}}

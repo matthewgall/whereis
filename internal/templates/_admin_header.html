@@ -4,6 +4,7 @@
     <h1>{{or .SiteTitle "Where Is"}} <span style="font-weight:400;color:var(--muted);">Admin</span></h1>
     <div class="user">
       <button type="button" id="themeToggle" class="secondary" onclick="toggleTheme()" title="Toggle dark mode">🌙</button>
+      {{- if and .CurrentVersion (ne .CurrentVersion "dev")}}<span class="username">v{{.CurrentVersion}}</span>{{end}}
       <span class="username">{{.Username}}</span>
       <form method="post" action="/admin/logout">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">

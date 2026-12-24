@@ -1,0 +1,110 @@
+{{define "admin-modals"}}
+    <!-- Global modals: rendered outside tab panels so they work from every tab. -->
+    <div class="modal-overlay" id="historyModal" onclick="closeHistoryModal(event)">
+      <div class="modal" onclick="event.stopPropagation()">
+        <button class="close" onclick="closeHistoryModal()">&times;</button>
+        <h2>Location History</h2>
+        <p class="desc" id="historyPersonName"></p>
+        <div class="form-row">
+          <div class="field"><label>From</label><input type="datetime-local" id="historyFrom"></div>
+          <div class="field"><label>To</label><input type="datetime-local" id="historyTo"></div>
+          <button class="action" onclick="loadHistory()">Load</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Time</th><th>Coordinates</th><th>Accuracy</th><th>Source</th></tr></thead>
+            <tbody id="historyTable"><tr><td colspan="4" class="empty">Select a range and click Load.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="endpointModal" onclick="closeEndpointModal(event)">
+      <div class="modal" onclick="event.stopPropagation()">
+        <button class="close" onclick="closeEndpointModal()">&times;</button>
+        <h2>Integration endpoints</h2>
+        <p class="desc">These URLs are already filled with this credential's person ID and token.</p>
+        <div id="modalUrls"></div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="testLogModal" onclick="closeTestLogModal(event)">
+      <div class="modal" onclick="event.stopPropagation()" style="max-width: 800px;">
+        <button class="close" onclick="closeTestLogModal()">&times;</button>
+        <h2>Test request logs</h2>
+        <p class="desc">Raw requests captured by this test credential. Newest first.</p>
+        <div id="testLogContainer">
+          <p class="empty">No test logs yet.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="credEditModal" onclick="closeCredEditModal(event)">
+      <div class="modal" onclick="event.stopPropagation()" style="max-width: 420px;">
+        <button class="close" onclick="closeCredEditModal()">&times;</button>
+        <h2>Edit credential</h2>
+        <p class="desc">Fix a label typo or device id. The token itself is never shown again.</p>
+        <div class="field" style="margin-bottom:0.75rem;">
+          <label>Label</label>
+          <input id="credEditLabel">
+        </div>
+        <div class="field">
+          <label>Device ID (blank = token auth only)</label>
+          <input id="credEditDeviceID">
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:1.25rem;gap:0.5rem;">
+          <button class="secondary" onclick="closeCredEditModal()">Cancel</button>
+          <button class="action" onclick="saveCredentialEdit()">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="colorModal" onclick="closeColorModal(event)">
+      <div class="modal" onclick="event.stopPropagation()" style="max-width: 340px;">
+        <button class="close" onclick="closeColorModal()">&times;</button>
+        <h2>Choose a colour</h2>
+        <div id="colorPicker"></div>
+        <div class="color-presets" id="colorPresets" style="justify-content:center;margin-top:1rem;"></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:1rem;gap:0.5rem;">
+          <button class="secondary" onclick="closeColorModal()">Cancel</button>
+          <button class="action" onclick="applyColor()">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="confirmModal" onclick="closeConfirmModal(event)">
+      <div class="modal" onclick="event.stopPropagation()" style="max-width: 360px;">
+        <button class="close" onclick="closeConfirmModal()">&times;</button>
+        <h2 id="confirmTitle">Confirm</h2>
+        <p class="desc" id="confirmMessage"></p>
+        <div style="display:flex;justify-content:flex-end;margin-top:1rem;gap:0.5rem;">
+          <button class="secondary" onclick="closeConfirmModal()">Cancel</button>
+          <button class="danger" id="confirmAction">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="passwordModal" onclick="closePasswordModal(event)">
+      <div class="modal" onclick="event.stopPropagation()" style="max-width: 360px;">
+        <button class="close" onclick="closePasswordModal()">&times;</button>
+        <h2>Change password</h2>
+        <p class="desc" id="passwordModalDesc"></p>
+        <div class="field" style="margin-bottom:1rem;">
+          <label>New password</label>
+          <input type="password" id="newPasswordInput" placeholder="••••••••">
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:1rem;gap:0.5rem;">
+          <button class="secondary" onclick="closePasswordModal()">Cancel</button>
+          <button class="action" onclick="submitPasswordChange()">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-overlay" id="requestBinDetailModal" onclick="closeRequestBinDetailModal(event)">
+      <div class="modal" onclick="event.stopPropagation()" style="max-width: 800px;">
+        <button class="close" onclick="closeRequestBinDetailModal()">&times;</button>
+        <h2>Request details</h2>
+        <div id="requestBinDetail"></div>
+      </div>
+    </div>
+{{end}}

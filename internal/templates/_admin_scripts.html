@@ -177,9 +177,6 @@
       const creds = await getJSON('/api/admin/credentials');
       const map = Object.fromEntries(people.map(p => [p.id, p.name]));
       const tbody = document.getElementById('credTable');
-      const hasCreds = creds.length > 0;
-      document.getElementById('deviceLocationsSection').style.display = hasCreds ? '' : 'none';
-      document.getElementById('integrationUrlsSection').style.display = hasCreds ? '' : 'none';
 
       if (creds.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" class="empty">No credentials created yet.</td></tr>';
@@ -192,6 +189,7 @@
           '<td>' + (c.is_test ? 'Yes' : 'No') + '</td>' +
           '<td>' + formatDate(c.last_used) + '</td>' +
           '<td>' +
+            '<button class="secondary" onclick="openCredEditModal(' + c.id + ', \'' + escapeHtml(c.label).replace(/'/g, "&#39;") + '\', \'' + escapeHtml(c.device_id || '').replace(/'/g, "&#39;") + '\')">Edit</button>' +
             '<button class="secondary" onclick="showEndpoints(' + c.person_id + ', null)">Endpoints</button>' +
             (c.is_test ? '<button class="secondary" onclick="showTestLogs(' + c.id + ')">Test logs</button>' : '') +
             '<button class="danger" onclick="deleteCredential(' + c.id + ', \'' + escapeHtml(c.label).replace(/'/g, "&#39;") + '\')">Delete</button>' +
@@ -253,12 +251,8 @@
     }
 
     async function loadRequestBin() {
-      const section = document.getElementById('requestBinSection');
-      if (!section || section.dataset.enabled !== 'true') {
-        if (section) section.style.display = 'none';
-        return;
-      }
-      section.style.display = '';
+      const panel = document.getElementById('panel-request-bin');
+      if (!panel) return; // feature disabled
       try {
         const logs = await getJSON('/api/admin/request-bin');
         const tbody = document.getElementById('requestBinTable');
@@ -316,12 +310,8 @@
     }
 
     async function checkForUpdates() {
-      const section = document.getElementById('updateSection');
-      if (!section || section.dataset.enabled !== 'true') {
-        if (section) section.style.display = 'none';
-        return;
-      }
-      section.style.display = '';
+      const panel = document.getElementById('panel-update');
+      if (!panel) return; // feature disabled
       const info = document.getElementById('updateInfo');
       const applyBtn = document.getElementById('updateApplyBtn');
       const checkBtn = document.getElementById('updateCheckBtn');
@@ -611,8 +601,62 @@
       });
     }
 
+    // ----- Tabs -----
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+      localStorage.setItem('whereis-admin-tab', name);
+    }
+
+    function initTabs() {
+      document.querySelectorAll('.tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      const saved = localStorage.getItem('whereis-admin-tab');
+      if (saved && document.querySelector('.tab[data-tab="' + saved + '"]')) {
+        switchTab(saved);
+      }
+    }
+
+    // ----- Credential editing -----
+
+    let credEditId = null;
+
+    function openCredEditModal(id, label, deviceId) {
+      credEditId = id;
+      document.getElementById('credEditLabel').value = label || '';
+      document.getElementById('credEditDeviceID').value = deviceId || '';
+      document.getElementById('credEditModal').classList.add('open');
+    }
+
+    function closeCredEditModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('credEditModal').classList.remove('open');
+      credEditId = null;
+    }
+
+    async function saveCredentialEdit() {
+      if (!credEditId) return;
+      const label = document.getElementById('credEditLabel').value.trim();
+      const device_id = document.getElementById('credEditDeviceID').value.trim();
+      try {
+        await patchJSON('/api/admin/credentials/' + credEditId, {label, device_id});
+        closeCredEditModal();
+        showToast('Credential updated', 'success');
+        refresh();
+      } catch (e) {
+        if (e.message && e.message.includes('device id already in use')) {
+          showToast('That device id is already used by another credential', 'error');
+        } else {
+          showToast(e.message, 'error');
+        }
+      }
+    }
+
     initColorPresets();
     initTheme();
+    initTabs();
     refresh();
   </script>
 {{end}}

@@ -1,16 +1,18 @@
 {{define "admin-update"}}
-    <section id="updateSection" data-enabled="{{.UpdateEnabled}}" style="display:none;">
-      <h2>Updates</h2>
-      <p class="desc">
-        Running whereis <strong>v{{.CurrentVersion}}</strong>. Updates are downloaded
-        from the official GitHub releases and verified against release checksums.
-        Applying an update replaces the binary &mdash; you then restart the service
-        to run it.
-      </p>
-      <div class="form-row">
-        <button class="secondary" id="updateCheckBtn" onclick="checkForUpdates()">Check for updates</button>
-        <button class="action" id="updateApplyBtn" style="display:none;" onclick="applyUpdate()">Update now</button>
-      </div>
-      <p class="desc" id="updateInfo" style="margin-top:0.75rem;margin-bottom:0;"></p>
-    </section>
+    <div class="tab-panel" id="panel-update">
+      <section>
+        <h2>Updates</h2>
+        <p class="desc">
+          Running whereis <strong>v{{.CurrentVersion}}</strong>. Updates are downloaded
+          from the official GitHub releases and verified against release checksums.
+          Applying an update replaces the binary &mdash; you then restart the service
+          to run it.
+        </p>
+        <div class="form-row">
+          <button class="secondary" id="updateCheckBtn" onclick="checkForUpdates()">Check for updates</button>
+          <button class="action" id="updateApplyBtn" style="display:none;" onclick="applyUpdate()">Update now</button>
+        </div>
+        <p class="desc" id="updateInfo" style="margin-top:0.75rem;margin-bottom:0;"></p>
+      </section>
+    </div>
 {{end}}

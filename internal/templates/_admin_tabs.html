@@ -1,0 +1,15 @@
+{{define "admin-tabs"}}
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="people" role="tab">People</button>
+    <button type="button" class="tab" data-tab="credentials" role="tab">Credentials</button>
+    <button type="button" class="tab" data-tab="admins" role="tab">Admins</button>
+    <button type="button" class="tab" data-tab="devices" role="tab">Device Locations</button>
+    <button type="button" class="tab" data-tab="urls" role="tab">Integrations</button>
+{{- if .RequestBinEnabled}}
+    <button type="button" class="tab" data-tab="request-bin" role="tab">Request Bin</button>
+{{- end}}
+{{- if .UpdateEnabled}}
+    <button type="button" class="tab" data-tab="update" role="tab">Updates</button>
+{{- end}}
+  </div>
+{{end}}
