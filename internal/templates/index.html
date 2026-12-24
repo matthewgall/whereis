@@ -1,33 +1,26 @@
 {{template "_layout" .}}
 {{define "head"}}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous"/>
   <style>
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     #map { height: 100%; width: 100%; }
-    :root { --nav-bg: rgba(255,255,255,0.96); --nav-text: #1f2937; --nav-link-bg: #2563eb; --nav-link-text: #fff; --empty-bg: #f3f4f6; --empty-text: #1f2937; --popup-bg: #fff; --popup-text: #111827; }
-    [data-theme="dark"] { --nav-bg: rgba(15,23,42,0.96); --nav-text: #f1f5f9; --nav-link-bg: #3b82f6; --nav-link-text: #fff; --empty-bg: #0f172a; --empty-text: #f1f5f9; --popup-bg: #1e293b; --popup-text: #f1f5f9; }
-    [data-theme="dark"] .leaflet-layer,
-    [data-theme="dark"] .leaflet-control-zoom a {
-      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
-    }
-    [data-theme="dark"] .leaflet-popup-content-wrapper,
-    [data-theme="dark"] .leaflet-popup-tip {
-      background: var(--popup-bg);
-    }
-    [data-theme="dark"] .person-popup strong { color: var(--popup-text); }
-    [data-theme="dark"] .person-popup .updated { color: #94a3b8; }
-    [data-theme="dark"] .person-popup .privacy-note { color: #94a3b8; border-top-color: #334155; }
-    [data-theme="dark"] .leaflet-container a.leaflet-popup-close-button { color: #94a3b8; }
-    [data-theme="dark"] .leaflet-container a.leaflet-popup-close-button:hover { color: #f1f5f9; }
+    :root { --nav-bg: rgba(255,255,255,0.96); --nav-text: #1f2937; --nav-link-bg: #2563eb; --nav-link-text: #fff; --empty-bg: #f3f4f6; --empty-text: #1f2937; --popup-bg: #fff; --popup-text: #111827; --popup-muted: #6b7280; --popup-faint: #9ca3af; --popup-border: #f3f4f6; }
+    [data-theme="dark"] { --nav-bg: rgba(15,23,42,0.96); --nav-text: #f1f5f9; --nav-link-bg: #3b82f6; --nav-link-text: #fff; --empty-bg: #0f172a; --empty-text: #f1f5f9; --popup-bg: #1e293b; --popup-text: #f1f5f9; --popup-muted: #94a3b8; --popup-faint: #94a3b8; --popup-border: #334155; }
+    [data-theme="dark"] .maplibregl-ctrl-group { background: var(--popup-bg); }
+    [data-theme="dark"] .maplibregl-ctrl-group button { background: transparent; }
+    [data-theme="dark"] .maplibregl-ctrl-group button + button { border-top: 1px solid var(--popup-border); }
+    [data-theme="dark"] .maplibregl-ctrl-attrib { background: rgba(15,23,42,0.75) !important; }
+    [data-theme="dark"] .maplibregl-ctrl-attrib a { color: #94a3b8; }
     #nav {
       position: absolute; top: 0; left: 0; right: 0; z-index: 1000;
       background: var(--nav-bg);
       backdrop-filter: blur(4px);
       padding: 0.75rem 1.25rem;
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
       box-shadow: 0 2px 10px rgba(0,0,0,0.08);
     }
+    #nav > div { display: flex; align-items: center; gap: 1rem; }
     #nav h1 { margin: 0; font-size: 1.15rem; font-weight: 600; color: var(--nav-text); }
     #nav a {
       font-size: 0.85rem; font-weight: 500; color: var(--nav-link-text); background: var(--nav-link-bg);
@@ -39,16 +32,19 @@
       background: transparent; border: 1px solid rgba(128,128,128,0.3); border-radius: 999px;
       cursor: pointer; font-size: 1rem; padding: 0.35rem 0.6rem; margin-right: 0.5rem;
     }
-    .leaflet-popup-content-wrapper {
+    .maplibregl-popup-content {
       border-radius: 12px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
       padding: 0;
       overflow: hidden;
+      background: var(--popup-bg);
     }
-    .leaflet-popup-content {
-      margin: 0;
-      width: 220px !important;
-    }
+    .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--popup-bg); }
+    .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--popup-bg); }
+    .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--popup-bg); }
+    .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--popup-bg); }
+    .maplibregl-popup-close-button { color: var(--popup-muted); font-size: 1.2rem; }
+    .maplibregl-popup-close-button:hover { color: var(--popup-text); background: transparent; }
     .person-popup {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       padding: 14px 16px;
@@ -69,18 +65,18 @@
     .person-popup strong {
       font-size: 1.1rem;
       font-weight: 600;
-      color: #111827;
+      color: var(--popup-text);
     }
     .person-popup .updated {
-      color: #6b7280;
+      color: var(--popup-muted);
       font-size: 0.9rem;
       line-height: 1.4;
     }
     .person-popup .privacy-note {
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px solid #f3f4f6;
-      color: #9ca3af;
+      border-top: 1px solid var(--popup-border);
+      color: var(--popup-faint);
       font-size: 0.78rem;
       display: flex;
       align-items: center;
@@ -90,7 +86,7 @@
       content: "◎";
       font-size: 0.9rem;
     }
-    .muted { color: #6b7280; font-size: 0.8rem; }
+    .muted { color: var(--popup-muted); font-size: 0.8rem; }
     #empty-state {
       height: 100%; width: 100%; display: flex; flex-direction: column;
       justify-content: center; align-items: center; text-align: center;
@@ -99,8 +95,6 @@
     #empty-state h2 { margin: 0 0 0.5rem; }
     #empty-state p { margin: 0 0 1.5rem; color: #4b5563; max-width: 480px; }
     #empty-state a { color: #2563eb; text-decoration: none; font-weight: 500; }
-    #nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-    #nav > div { display: flex; align-items: center; gap: 1rem; }
     #status {
       font-size: 0.75rem; color: #6b7280;
       display: flex; align-items: center; gap: 6px;
@@ -124,16 +118,99 @@
   </nav>
   {{if .HasLocations}}
   <div id="map"></div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
   <script>
-    const map = L.map('map', { zoomControl: false });
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(map);
+    const MAP_STYLES = {
+      light: 'https://tiles.openfreemap.org/styles/liberty',
+      dark: 'https://tiles.openfreemap.org/styles/dark',
+    };
 
-    const layers = {};
+    // Apply the saved theme before the map is created so the first style
+    // fetch already matches (light/dark map style is chosen at construction).
+    (function initTheme() {
+      const saved = localStorage.getItem('whereis-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = saved ? saved === 'dark' : prefersDark;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.getElementById('themeToggle').textContent = dark ? '☀️' : '🌙';
+    })();
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: currentStyleUrl(),
+      center: [-74.006, 40.7128],
+      zoom: 3,
+      maxZoom: 20,
+      attributionControl: false,
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+
+    let latestData = [];
+    let peopleById = {};
+    let fittedKey = null;
+
+    function currentStyleUrl() {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      return dark ? MAP_STYLES.dark : MAP_STYLES.light;
+    }
+
+    // Vector styles (re)load fully replace sources/layers, so rebuild ours
+    // after every style load, including the initial one.
+    map.on('style.load', () => {
+      ensurePeopleLayers();
+      if (latestData.length) drawPeople(latestData);
+    });
+
+    function ensurePeopleLayers() {
+      if (!map.getSource('people')) {
+        map.addSource('people', { type: 'geojson', data: emptyCollection() });
+      }
+      if (!map.getLayer('accuracy-fill')) {
+        map.addLayer({
+          id: 'accuracy-fill',
+          type: 'fill',
+          source: 'people',
+          filter: ['==', ['get', 'kind'], 'accuracy'],
+          paint: {
+            'fill-color': ['get', 'color'],
+            'fill-opacity': 0.10,
+          },
+        });
+      }
+      if (!map.getLayer('accuracy-stroke')) {
+        map.addLayer({
+          id: 'accuracy-stroke',
+          type: 'line',
+          source: 'people',
+          filter: ['==', ['get', 'kind'], 'accuracy'],
+          paint: {
+            'line-color': ['get', 'color'],
+            'line-opacity': 0.45,
+            'line-width': 1,
+          },
+        });
+      }
+      if (!map.getLayer('dots')) {
+        map.addLayer({
+          id: 'dots',
+          type: 'circle',
+          source: 'people',
+          filter: ['==', ['get', 'kind'], 'dot'],
+          paint: {
+            'circle-radius': 9,
+            'circle-color': ['get', 'color'],
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 2,
+            'circle-opacity': 0.95,
+          },
+        });
+      }
+    }
+
+    function emptyCollection() {
+      return { type: 'FeatureCollection', features: [] };
+    }
 
     function updateStatus(connected, text) {
       const el = document.getElementById('status');
@@ -142,63 +219,95 @@
       dotText.textContent = text;
     }
 
-    function renderPeople(data) {
-      // Remove stale markers and circles.
-      Object.values(layers).forEach(l => {
-        map.removeLayer(l.marker);
-        if (l.circle) map.removeLayer(l.circle);
-      });
-      for (const key in layers) delete layers[key];
+    function drawPeople(data) {
+      latestData = data;
+      peopleById = {};
+      const features = [];
+      const positions = [];
 
-      const markers = [];
       data.forEach(person => {
         if (!person.location) return;
         const loc = person.location;
         const [jLat, jLon] = jitteredLatLon(loc.lat, loc.lon, person.id);
-        const marker = L.circleMarker([jLat, jLon], {
-          radius: 12,
-          color: person.color,
-          fillColor: person.color,
-          fillOpacity: 0.9,
-        }).addTo(map);
+        peopleById[person.id] = person;
 
-        let circle = null;
+        features.push({
+          type: 'Feature',
+          properties: { kind: 'dot', color: person.color, id: person.id },
+          geometry: { type: 'Point', coordinates: [jLon, jLat] },
+        });
+
         if (loc.accuracy > 0) {
-          circle = L.circle([jLat, jLon], {
-            radius: loc.accuracy,
-            color: person.color,
-            fillColor: person.color,
-            fillOpacity: 0.08,
-            weight: 1,
-          }).addTo(map);
+          features.push(circlePolygon(jLat, jLon, loc.accuracy, person.color));
         }
-
-        layers[person.id] = { marker, circle };
-        const html = '<div class="person-popup">' +
-          '<div class="header">' +
-          '<span class="dot" style="background:' + escapeHtml(person.color) + '"></span>' +
-          '<strong>' + escapeHtml(person.name) + '</strong>' +
-          '</div>' +
-          '<div class="updated">' + escapeHtml(timeAgo(loc.timestamp)) + '</div>' +
-          (loc.obfuscated ? '<div class="privacy-note">Approximate location</div>' : '') +
-          '</div>';
-        marker.bindPopup(html);
-        markers.push([jLat, jLon]);
+        positions.push([jLon, jLat]);
       });
 
-      if (markers.length) {
-        map.fitBounds(L.latLngBounds(markers).pad(0.2));
-      } else {
-        map.setView([40.7128, -74.0060], 3);
+      const fc = { type: 'FeatureCollection', features };
+      const source = map.getSource('people');
+      if (source) source.setData(fc);
+
+      // Fit when the visible set changes; leave the user in peace otherwise.
+      const fitKey = positions.map(p => p.join(',')).sort().join('|');
+      if (positions.length && fitKey !== fittedKey) {
+        fittedKey = fitKey;
+        const bounds = new maplibregl.LngLatBounds(positions[0], positions[0]);
+        positions.forEach(p => bounds.extend(p));
+        map.fitBounds(bounds, {
+          padding: { top: 90, bottom: 50, left: 50, right: 50 },
+          maxZoom: 16,
+          duration: 700,
+        });
+      } else if (!positions.length && !fittedKey) {
+        fittedKey = '';
+        map.setZoom(3);
       }
     }
+
+    function circlePolygon(lat, lon, radiusMeters, color) {
+      const n = 64;
+      const dLat = radiusMeters / 111320;
+      const dLon = radiusMeters / (111320 * Math.max(0.01, Math.cos(lat * Math.PI / 180)));
+      const ring = [];
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * 2 * Math.PI;
+        ring.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
+      }
+      return {
+        type: 'Feature',
+        properties: { kind: 'accuracy', color },
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      };
+    }
+
+    map.on('click', 'dots', (e) => {
+      const id = e.features[0].properties.id;
+      const person = peopleById[id];
+      if (!person || !person.location) return;
+      const loc = person.location;
+      const html = '<div class="person-popup">' +
+        '<div class="header">' +
+        '<span class="dot" style="background:' + escapeHtml(person.color) + '"></span>' +
+        '<strong>' + escapeHtml(person.name) + '</strong>' +
+        '</div>' +
+        '<div class="updated">' + escapeHtml(timeAgo(loc.timestamp)) + '</div>' +
+        (loc.obfuscated ? '<div class="privacy-note">Approximate location</div>' : '') +
+        '</div>';
+      new maplibregl.Popup({ maxWidth: '260px', offset: 16 })
+        .setLngLat(e.lngLat)
+        .setHTML(html)
+        .addTo(map);
+    });
+    map.on('mouseenter', 'dots', () => { map.getCanvasContainer().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'dots', () => { map.getCanvasContainer().style.cursor = ''; });
 
     async function loadLocations() {
       try {
         const res = await fetch('/api/locations');
         if (!res.ok) throw new Error(res.statusText);
         const data = await res.json();
-        renderPeople(data);
+        if (map.isStyleLoaded()) drawPeople(data);
+        else map.once('style.load', () => drawPeople(data));
       } catch (err) {
         console.error('failed to load locations', err);
       }
@@ -208,21 +317,16 @@
       const es = new EventSource('/api/events');
       es.onopen = () => updateStatus(true, 'live');
       es.onerror = () => updateStatus(false, 'reconnecting...');
-      es.onmessage = (e) => {
-        try {
-          const update = JSON.parse(e.data);
-          // Fetch full state to keep marker order and bounds consistent.
-          loadLocations();
-        } catch (err) {
-          console.error('failed to parse sse event', err);
-        }
+      es.onmessage = () => {
+        // Fetch full state to keep marker set and bounds consistent.
+        loadLocations();
       };
     }
 
     function escapeHtml(text) {
       const div = document.createElement('div');
       div.textContent = text;
-      return div.innerHTML;
+      return div.innerHTML.replace(/"/g, '&quot;');
     }
 
     function initTheme() {
@@ -238,6 +342,7 @@
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('whereis-theme', next);
       document.getElementById('themeToggle').textContent = next === 'dark' ? '☀️' : '🌙';
+      map.setStyle(currentStyleUrl());
     }
 
     function jitteredLatLon(lat, lon, id) {
@@ -265,7 +370,6 @@
       return days + 'd ago';
     }
 
-    initTheme();
     loadLocations();
     connectEvents();
   </script>
