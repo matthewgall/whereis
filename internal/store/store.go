@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -415,6 +416,23 @@ func (s *Store) TouchDeviceCredential(ctx context.Context, id int64) error {
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE device_credentials SET last_used = ? WHERE id = ?`,
 		time.Now().UTC(), id)
+	return err
+}
+
+// ErrDeviceIDTaken is returned when a credential's device_id collides with
+// another credential's.
+var ErrDeviceIDTaken = errors.New("device id already in use")
+
+// UpdateDeviceCredential edits the mutable fields of a credential (label and
+// device id). The token hash and person assignment are intentionally not
+// editable here.
+func (s *Store) UpdateDeviceCredential(ctx context.Context, id int64, label, deviceID string) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE device_credentials SET label = ?, device_id = ? WHERE id = ?`,
+		label, nullIfEmpty(deviceID), id)
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: device_credentials.device_id") {
+		return ErrDeviceIDTaken
+	}
 	return err
 }
 

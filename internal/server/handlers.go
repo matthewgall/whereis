@@ -721,6 +721,50 @@ func (s *Server) handleAPIDeleteCredential(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *Server) handleAPIUpdateCredential(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.jsonError(w, err, http.StatusBadRequest)
+		return
+	}
+	var req struct {
+		Label    string `json:"label"`
+		DeviceID string `json:"device_id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
+		s.jsonError(w, err, http.StatusBadRequest)
+		return
+	}
+	req.Label = strings.TrimSpace(req.Label)
+	req.DeviceID = strings.TrimSpace(req.DeviceID)
+	if err := validateCredentialLabel(req.Label); err != nil {
+		s.jsonError(w, err, http.StatusBadRequest)
+		return
+	}
+	if err := validateDeviceID(req.DeviceID); err != nil {
+		s.jsonError(w, err, http.StatusBadRequest)
+		return
+	}
+	if _, err := s.store.GetDeviceCredential(r.Context(), id); err != nil {
+		s.jsonError(w, errors.New("credential not found"), http.StatusNotFound)
+		return
+	}
+	if err := s.store.UpdateDeviceCredential(r.Context(), id, req.Label, req.DeviceID); err != nil {
+		if errors.Is(err, store.ErrDeviceIDTaken) {
+			s.jsonError(w, err, http.StatusConflict)
+			return
+		}
+		s.jsonError(w, err, http.StatusInternalServerError)
+		return
+	}
+	cred, err := s.store.GetDeviceCredential(r.Context(), id)
+	if err != nil {
+		s.jsonError(w, err, http.StatusInternalServerError)
+		return
+	}
+	s.json(w, cred)
+}
+
 func (s *Server) handleAPIListAdmins(w http.ResponseWriter, r *http.Request) {
 	admins, err := s.store.ListAdmins(r.Context())
 	if err != nil {

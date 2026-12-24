@@ -1371,3 +1371,76 @@ func TestRequestBinDisabled(t *testing.T) {
 		t.Fatalf("expected 404 when disabled, got %d", rec.Code)
 	}
 }
+
+func TestCredentialEdit(t *testing.T) {
+	_, srv := newTestServer(t)
+	cookies, csrf := login(t, srv)
+
+	person := createTestPerson(t, srv, cookies, csrf, "Alice", "#ff0000")
+
+	body, _ := json.Marshal(map[string]any{"person_id": person.ID, "label": "phonoe", "provider": "owntracks", "device_id": "dev-a"})
+	rec := authedRequest(t, srv, http.MethodPost, "/api/admin/credentials", body, cookies, csrf)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Credential store.DeviceCredential `json:"credential"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	id := created.Credential.ID
+
+	someone := createTestPerson(t, srv, cookies, csrf, "Bob", "#00ff00")
+	body, _ = json.Marshal(map[string]any{"person_id": someone.ID, "label": "watch", "provider": "traccar", "device_id": "dev-b"})
+	if rec := authedRequest(t, srv, http.MethodPost, "/api/admin/credentials", body, cookies, csrf); rec.Code != http.StatusOK {
+		t.Fatalf("create second: %d", rec.Code)
+	}
+
+	// Edit label and device id.
+	body, _ = json.Marshal(map[string]any{"label": "phone", "device_id": "dev-a2"})
+	rec = authedRequest(t, srv, http.MethodPatch, "/api/admin/credentials/"+strconv.FormatInt(id, 10), body, cookies, csrf)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("edit: %d %s", rec.Code, rec.Body.String())
+	}
+	var edited store.DeviceCredential
+	if err := json.Unmarshal(rec.Body.Bytes(), &edited); err != nil {
+		t.Fatal(err)
+	}
+	if edited.Label != "phone" || edited.DeviceID != "dev-a2" {
+		t.Fatalf("unexpected after edit: %+v", edited)
+	}
+
+	// Device id collision -> 409.
+	body, _ = json.Marshal(map[string]any{"label": "phone", "device_id": "dev-b"})
+	rec = authedRequest(t, srv, http.MethodPatch, "/api/admin/credentials/"+strconv.FormatInt(id, 10), body, cookies, csrf)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409 on device id collision, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Empty label -> 400.
+	body, _ = json.Marshal(map[string]any{"label": "  ", "device_id": ""})
+	rec = authedRequest(t, srv, http.MethodPatch, "/api/admin/credentials/"+strconv.FormatInt(id, 10), body, cookies, csrf)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty label, got %d", rec.Code)
+	}
+
+	// Unknown id -> 404.
+	body, _ = json.Marshal(map[string]any{"label": "ghost", "device_id": ""})
+	rec = authedRequest(t, srv, http.MethodPatch, "/api/admin/credentials/9999", body, cookies, csrf)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown credential, got %d", rec.Code)
+	}
+
+	// CSRF required.
+	req := httptest.NewRequest(http.MethodPatch, "/api/admin/credentials/"+strconv.FormatInt(id, 10), bytes.NewReader([]byte(`{"label":"x","device_id":""}`)))
+	req.Header.Set("Content-Type", "application/json")
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 without csrf, got %d", rec.Code)
+	}
+}

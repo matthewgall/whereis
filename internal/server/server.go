@@ -89,6 +89,7 @@ func NewServer(db *store.Store, cfg config.Config) (http.Handler, error) {
 
 	mux.HandleFunc("GET /api/admin/credentials", s.requireAdmin(s.handleAPIListCredentials))
 	mux.HandleFunc("POST /api/admin/credentials", s.requireAdmin(s.csrfProtected(s.handleAPICreateCredential)))
+	mux.HandleFunc("PATCH /api/admin/credentials/{id}", s.requireAdmin(s.csrfProtected(s.handleAPIUpdateCredential)))
 	mux.HandleFunc("DELETE /api/admin/credentials/{id}", s.requireAdmin(s.csrfProtected(s.handleAPIDeleteCredential)))
 	mux.HandleFunc("GET /api/admin/credentials/{id}/test-logs", s.requireAdmin(s.handleAPIGetTestLogs))
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -423,6 +424,51 @@ func TestAdminLifecycle(t *testing.T) {
 	}
 	if CheckPassword("wrong", admin.PasswordHash) {
 		t.Fatal("password verification should have failed")
+	}
+}
+
+func TestUpdateDeviceCredential(t *testing.T) {
+	s := newTestStore(t)
+	p, err := s.CreatePerson(context.Background(), "Alice", "#ff0000")
+	if err != nil {
+		t.Fatalf("create person: %v", err)
+	}
+	_, c1, err := s.CreateDeviceCredential(context.Background(), p.ID, "phonoe", "", "owntracks", "dev-1", false)
+	if err != nil {
+		t.Fatalf("create credential: %v", err)
+	}
+	_, c2, err := s.CreateDeviceCredential(context.Background(), p.ID, "watch", "", "traccar", "dev-2", false)
+	if err != nil {
+		t.Fatalf("create second credential: %v", err)
+	}
+
+	// Fix the label typo and device id.
+	if err := s.UpdateDeviceCredential(context.Background(), c1.ID, "phone", "dev-1b"); err != nil {
+		t.Fatalf("update credential: %v", err)
+	}
+	got, err := s.GetDeviceCredential(context.Background(), c1.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Label != "phone" || got.DeviceID != "dev-1b" {
+		t.Fatalf("unexpected after update: %+v", got)
+	}
+
+	// Device id collision surfaces as ErrDeviceIDTaken.
+	if err := s.UpdateDeviceCredential(context.Background(), c1.ID, "phone", "dev-2"); !errors.Is(err, ErrDeviceIDTaken) {
+		t.Fatalf("expected ErrDeviceIDTaken, got %v", err)
+	}
+
+	// Clearing the device id stores NULL and multiple NULLs are allowed.
+	if err := s.UpdateDeviceCredential(context.Background(), c1.ID, "phone", ""); err != nil {
+		t.Fatalf("clear device id: %v", err)
+	}
+	if err := s.UpdateDeviceCredential(context.Background(), c2.ID, "watch", ""); err != nil {
+		t.Fatalf("clear second device id: %v", err)
+	}
+	got, _ = s.GetDeviceCredential(context.Background(), c1.ID)
+	if got.DeviceID != "" {
+		t.Fatalf("expected empty device id, got %q", got.DeviceID)
 	}
 }
 
