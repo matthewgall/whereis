@@ -90,6 +90,7 @@ Configuration precedence (highest first):
 | `WHEREIS_TRUSTED_PROXY`              | `-trusted-proxy` | (none) | Comma-separated trusted proxy CIDRs  |
 | `WHEREIS_REQUEST_BIN_ENABLED`        | `-request-bin`   | `false`| Enable unauthenticated request bin   |
 | `WHEREIS_HA_READ_TOKEN`              | (n/a)              | (none)       | Bearer token for HA `GET /api/ha/people` |
+| `WHEREIS_UPDATE_ENABLED`             | (n/a)              | `false`      | Enable self-update (UI card + CLI)       |
 
 See `config.example.yaml` for a complete config file template.
 
@@ -438,6 +439,38 @@ Test a release locally without publishing anything:
 ```bash
 goreleaser release --snapshot --skip=publish --clean
 ```
+
+## Self-updating
+
+whereis can update itself from GitHub releases. Enable it with
+`update_enabled: true` (config/env) to get an **Updates** card in the admin
+panel, or use the CLI flags which work regardless of config:
+
+```bash
+whereis -check-update   # compare installed version against the latest release
+whereis -update         # download, verify and install the latest release
+sudo systemctl restart whereis
+```
+
+How it stays safe:
+
+- The archive for your exact platform is downloaded over HTTPS and its SHA-256
+  is verified against the release's `checksums.txt` before anything touches
+  disk.
+- The new binary is written next to the old one and swapped in with atomic
+  renames; the previous binary is kept as `<binary>.bak` for rollback.
+- The process never restarts itself — apply, then restart on your terms.
+
+Notes:
+
+- Under the systemd install, the service user can't write to
+  `/usr/local/bin` (by design). Use `sudo whereis -update` there; the admin UI
+  works best for setups where the binary directory is writable by the service
+  user (or run the check in the UI and apply via CLI).
+- Docker users should keep pulling new images instead — replacing a binary
+  inside a container won't survive `docker pull`.
+- Set `WHEREIS_GITHUB_TOKEN` to avoid GitHub's unauthenticated API rate limit
+  (60 requests/hour) if your instance checks often.
 
 ## Development
 

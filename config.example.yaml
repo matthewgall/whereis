@@ -29,6 +29,15 @@ request_bin_enabled: false
 # WHEREIS_HA_READ_TOKEN.
 # ha_read_token: "paste-a-random-token-here"
 
+# Enable self-update: an "Updates" card in the admin panel checks the
+# GitHub releases and can download + checksum-verify + install the latest
+# binary (the service must then be restarted to run it). Also available
+# from the CLI: `whereis -check-update` and `whereis -update`.
+# Disabled by default because it contacts api.github.com and replaces the
+# binary on disk (the CLI path is what to use under the hardened systemd
+# unit, where the service user cannot write to /usr/local/bin).
+update_enabled: false
+
 # Generate a strong secret and set it here:
 # session_secret: "change-me-to-a-64-char-hex-string"
 

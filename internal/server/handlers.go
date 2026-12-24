@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"whereis.gall.family/internal/store"
+	"whereis.gall.family/internal/update"
 )
 
 // renderPage executes a page template using the shared _layout template.
@@ -484,6 +485,8 @@ func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
 		"Username":          usernameFromContext(r.Context()),
 		"CSRFToken":         csrfToken,
 		"RequestBinEnabled": s.cfg.RequestBinEnabled,
+		"UpdateEnabled":     s.cfg.UpdateEnabled,
+		"CurrentVersion":    update.Version,
 	})
 }
 

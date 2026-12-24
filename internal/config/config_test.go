@@ -94,3 +94,15 @@ func TestRequestBinEnv(t *testing.T) {
 		t.Fatal("expected request bin enabled")
 	}
 }
+
+func TestUpdateEnabledEnv(t *testing.T) {
+	cfg := Defaults()
+	if cfg.UpdateEnabled {
+		t.Fatal("self-update should default to disabled")
+	}
+	t.Setenv("WHEREIS_UPDATE_ENABLED", "true")
+	ApplyEnv(&cfg)
+	if !cfg.UpdateEnabled {
+		t.Fatal("expected update enabled")
+	}
+}

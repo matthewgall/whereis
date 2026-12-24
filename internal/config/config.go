@@ -26,6 +26,7 @@ type Config struct {
 	TrustedProxies           []string      `yaml:"trusted_proxies"`
 	RequestBinEnabled        bool          `yaml:"request_bin_enabled"`
 	HAReadToken              string        `yaml:"ha_read_token"`
+	UpdateEnabled            bool          `yaml:"update_enabled"`
 
 	RateLimit RateLimit `yaml:"rate_limit"`
 }
@@ -135,5 +136,8 @@ func ApplyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("WHEREIS_HA_READ_TOKEN"); v != "" {
 		cfg.HAReadToken = v
+	}
+	if v := os.Getenv("WHEREIS_UPDATE_ENABLED"); v != "" {
+		cfg.UpdateEnabled = parseBool(v)
 	}
 }

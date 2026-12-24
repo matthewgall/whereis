@@ -9,6 +9,7 @@ import (
 	"whereis.gall.family/internal/ratelimit"
 	"whereis.gall.family/internal/store"
 	"whereis.gall.family/internal/templates"
+	"whereis.gall.family/internal/update"
 )
 
 // Server holds dependencies and HTTP handlers.
@@ -17,6 +18,7 @@ type Server struct {
 	cfg         config.Config
 	templates   *templates.Templates
 	broadcaster *Broadcaster
+	update      *update.Client
 	logger      *slog.Logger
 }
 
@@ -41,6 +43,7 @@ func NewServer(db *store.Store, cfg config.Config) (http.Handler, error) {
 		cfg:         cfg,
 		templates:   tmpl,
 		broadcaster: NewBroadcaster(),
+		update:      update.NewClient(),
 		logger:      slog.Default(),
 	}
 
@@ -99,6 +102,12 @@ func NewServer(db *store.Store, cfg config.Config) (http.Handler, error) {
 		mux.Handle("/api/v1/bin/{path...}", ingestLimiter.Middleware(http.HandlerFunc(s.handleRequestBin)))
 		mux.HandleFunc("GET /api/admin/request-bin", s.requireAdmin(s.handleAPIListRequestBin))
 		mux.HandleFunc("DELETE /api/admin/request-bin", s.requireAdmin(s.csrfProtected(s.handleAPIDeleteRequestBin)))
+	}
+
+	// Self-update (opt-in): check + apply from GitHub releases.
+	if s.cfg.UpdateEnabled {
+		mux.HandleFunc("GET /api/admin/update/status", s.requireAdmin(s.handleAPIUpdateStatus))
+		mux.HandleFunc("POST /api/admin/update/apply", s.requireAdmin(s.csrfProtected(s.handleAPIUpdateApply)))
 	}
 
 	return s.recovery(s.logging(s.securityHeaders(mux))), nil

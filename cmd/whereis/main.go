@@ -17,6 +17,7 @@ import (
 	"whereis.gall.family/internal/config"
 	"whereis.gall.family/internal/server"
 	"whereis.gall.family/internal/store"
+	"whereis.gall.family/internal/update"
 )
 
 var (
@@ -54,10 +55,25 @@ func main() {
 	adminUser := flag.String("admin-username", "admin", "Admin username for reset")
 	adminPass := flag.String("admin-password", "", "New admin password (leave empty to generate one)")
 	showVersion := flag.Bool("version", false, "Print version and exit")
+	checkUpdate := flag.Bool("check-update", false, "Check GitHub for a newer release and exit")
+	doUpdate := flag.Bool("update", false, "Download and install the latest release, then exit (restart the service afterwards)")
 	flag.Parse()
+
+	update.Version = version
+	update.Commit = commit
 
 	if *showVersion {
 		fmt.Printf("whereis %s (commit %s, built %s)\n", version, commit, date)
+		os.Exit(0)
+	}
+
+	if *checkUpdate || *doUpdate {
+		runcCtx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		if err := runUpdateCLI(runcCtx, *checkUpdate, *doUpdate); err != nil {
+			slog.Error("update failed", "error", err)
+			os.Exit(1)
+		}
 		os.Exit(0)
 	}
 
@@ -182,6 +198,39 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("shutdown error", "error", err)
 	}
+}
+
+// runUpdateCLI implements -check-update and -update outside the server, so it
+// can run with elevated privileges (e.g. sudo) when the service user cannot
+// write to the binary directory.
+func runUpdateCLI(ctx context.Context, check, apply bool) error {
+	client := update.NewClient()
+	if apply {
+		res, err := client.Apply(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Updated whereis %s -> %s\n", res.From, res.To)
+		if res.BackupPath != "" {
+			fmt.Printf("Previous binary kept at %s for rollback\n", res.BackupPath)
+		}
+		fmt.Println("Restart the service to run the new version (e.g. systemctl restart whereis).")
+		return nil
+	}
+	st, err := client.Status(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Current: %s\nLatest:  %s\n", st.Current, st.Latest)
+	switch {
+	case !st.PlatformSupported:
+		fmt.Println("Self-update is not supported on this platform.")
+	case st.UpdateAvailable:
+		fmt.Printf("Update available! Run: %s -update\n", os.Args[0])
+	default:
+		fmt.Println("Up to date.")
+	}
+	return nil
 }
 
 // resolveConfigPath returns an explicit config path, or auto-detects config.yaml/config.yml.

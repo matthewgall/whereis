@@ -243,6 +243,7 @@
       await loadAdmins();
       await loadDeviceLocations();
       await loadRequestBin();
+      await checkForUpdates();
       document.getElementById('url-owntracks').textContent =
         origin + '/api/v1/owntracks\nAuthorization: Bearer <token>';
       document.getElementById('url-traccar').textContent =
@@ -312,6 +313,60 @@
 
     async function refreshRequestBin() {
       await loadRequestBin();
+    }
+
+    async function checkForUpdates() {
+      const section = document.getElementById('updateSection');
+      if (!section || section.dataset.enabled !== 'true') {
+        if (section) section.style.display = 'none';
+        return;
+      }
+      section.style.display = '';
+      const info = document.getElementById('updateInfo');
+      const applyBtn = document.getElementById('updateApplyBtn');
+      const checkBtn = document.getElementById('updateCheckBtn');
+      applyBtn.style.display = 'none';
+      checkBtn.disabled = true;
+      info.textContent = 'Checking GitHub…';
+      try {
+        const st = await getJSON('/api/admin/update/status');
+        if (!st.platform_supported) {
+          info.textContent = 'Self-update is not supported on this platform. Update via your package manager or by replacing the binary manually.';
+          return;
+        }
+        if (st.update_available) {
+          info.innerHTML = '<strong>v' + escapeHtml(st.latest) + '</strong> is available (you have v' + escapeHtml(st.current) + ').';
+          applyBtn.style.display = '';
+        } else {
+          info.textContent = 'Up to date (v' + st.latest + ').';
+        }
+      } catch (e) {
+        info.textContent = 'Could not check for updates: ' + e.message;
+      } finally {
+        checkBtn.disabled = false;
+      }
+    }
+
+    function applyUpdate() {
+      openConfirmModal(
+        'Apply update',
+        'Download the latest release, verify its checksum and replace the running binary. The service keeps running the old version until you restart it. A backup of the current binary is saved alongside it.',
+        'Update',
+        async () => {
+          const info = document.getElementById('updateInfo');
+          info.textContent = 'Downloading and verifying…';
+          try {
+            const res = await postJSON('/api/admin/update/apply', {});
+            info.innerHTML = 'Updated v' + escapeHtml(res.from) + ' &rarr; <strong>v' + escapeHtml(res.to) + '</strong>. <strong>Restart the service now</strong> (e.g. <code>systemctl restart whereis</code>) to run the new binary' +
+              (res.backup_path ? '; previous binary kept at <code>' + escapeHtml(res.backup_path) + '</code>.' : '.');
+            document.getElementById('updateApplyBtn').style.display = 'none';
+            showToast('Update applied — restart required', 'success');
+          } catch (e) {
+            info.textContent = 'Update failed: ' + e.message;
+            showToast(e.message, 'error');
+          }
+        }
+      );
     }
 
     async function copyUrl(id, btn) {
