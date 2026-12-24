@@ -149,6 +149,7 @@
     let latestData = [];
     let peopleById = {};
     let fittedKey = null;
+    let styleReady = false;
 
     function currentStyleUrl() {
       const dark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -156,8 +157,11 @@
     }
 
     // Vector styles (re)load fully replace sources/layers, so rebuild ours
-    // after every style load, including the initial one.
+    // after every style load, including the initial one. styleReady gates
+    // drawing: the loadLocations fetch can resolve either before or after
+    // the first style.load event, and neither order may be assumed.
     map.on('style.load', () => {
+      styleReady = true;
       ensurePeopleLayers();
       if (latestData.length) drawPeople(latestData);
     });
@@ -306,8 +310,10 @@
         const res = await fetch('/api/locations');
         if (!res.ok) throw new Error(res.statusText);
         const data = await res.json();
-        if (map.isStyleLoaded()) drawPeople(data);
-        else map.once('style.load', () => drawPeople(data));
+        // drawPeople stores latestData; if the style is still loading the
+        // style.load handler will pick it up when ready.
+        if (styleReady) drawPeople(data);
+        else latestData = data;
       } catch (err) {
         console.error('failed to load locations', err);
       }
@@ -342,6 +348,7 @@
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('whereis-theme', next);
       document.getElementById('themeToggle').textContent = next === 'dark' ? '☀️' : '🌙';
+      styleReady = false; // style.load will re-add layers and redraw
       map.setStyle(currentStyleUrl());
     }
 
