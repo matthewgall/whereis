@@ -5,7 +5,7 @@
 #
 # This file is consumed by .goreleaser.yaml; for local dev container builds
 # use the standard Dockerfile.
-FROM alpine:3.22
+FROM alpine:3.25
 
 ARG TARGETPLATFORM
 

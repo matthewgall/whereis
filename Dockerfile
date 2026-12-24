@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
@@ -7,7 +7,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOFLAGS=-mod=readonly go build -ldflags="-w -s" -o whereis ./cmd/whereis
 
 # Runtime stage
-FROM alpine:3.22
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates
 WORKDIR /app
 COPY --from=builder /app/whereis /app/whereis
