@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -643,75 +644,105 @@ func TestAdminRequiresAuth(t *testing.T) {
 	})
 }
 
+// sseRecorder is a goroutine-safe stand-in for httptest.ResponseRecorder:
+// the SSE handler keeps writing until its request context is cancelled, so
+// reads must not race with the handler goroutine.
+type sseRecorder struct {
+	mu     sync.Mutex
+	body   bytes.Buffer
+	header http.Header
+}
+
+func (r *sseRecorder) Header() http.Header {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.header == nil {
+		r.header = http.Header{}
+	}
+	return r.header
+}
+
+func (r *sseRecorder) Write(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.body.Write(p)
+}
+
+func (r *sseRecorder) WriteHeader(int) {}
+
+func (r *sseRecorder) Flush() {}
+
+func (r *sseRecorder) snapshot() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.body.String()
+}
+
+// waitFor polls cond until it is true or the deadline passes.
+func waitFor(t *testing.T, timeout time.Duration, cond func() bool, msg string) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting: %s", msg)
+}
+
 func TestSSEEvents(t *testing.T) {
 	db, srv := newTestServer(t)
 	cookies, csrf := login(t, srv)
 
-	body, _ := json.Marshal(map[string]any{"name": "Alice", "color": "#ff0000"})
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/people", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	for _, c := range cookies {
-		req.AddCookie(c)
-	}
-	if csrf != "" {
-		req.Header.Set("X-CSRF-Token", csrf)
-	}
-	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, req)
-	var person store.Person
-	_ = json.Unmarshal(rec.Body.Bytes(), &person)
+	person := createTestPerson(t, srv, cookies, csrf, "Alice", "#ff0000")
+	token := createTestCredential(t, srv, cookies, csrf, person.ID, "phone", "owntracks", "", false)
 
-	body, _ = json.Marshal(map[string]any{"person_id": person.ID, "label": "phone", "provider": "owntracks"})
-	req = httptest.NewRequest(http.MethodPost, "/api/admin/credentials", bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	for _, c := range cookies {
-		req.AddCookie(c)
-	}
-	if csrf != "" {
-		req.Header.Set("X-CSRF-Token", csrf)
-	}
-	rec = httptest.NewRecorder()
-	srv.ServeHTTP(rec, req)
-	var credResp struct {
-		Token string `json:"token"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &credResp)
-
-	// Start SSE request in background.
-	sseReq := httptest.NewRequest(http.MethodGet, "/api/events", nil)
-	sseRec := httptest.NewRecorder()
+	// Start the SSE stream in the background with a cancellable context so
+	// the handler goroutine ends deterministically.
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(func() { cancel() })
+	sseReq := httptest.NewRequest(http.MethodGet, "/api/events", nil).WithContext(ctx)
+	sseRec := &sseRecorder{}
 	done := make(chan struct{})
 	go func() {
 		srv.ServeHTTP(sseRec, sseReq)
 		close(done)
 	}()
+	t.Cleanup(func() {
+		<-done
+	})
 
-	// Give the SSE handler time to subscribe.
-	time.Sleep(100 * time.Millisecond)
+	// The initial ":ok" comment proves the client is subscribed, removing
+	// the race where an earlier ingest could beat registration entirely.
+	waitFor(t, 2*time.Second, func() bool { return strings.Contains(sseRec.snapshot(), ":ok") }, "sse subscription (:ok)")
 
 	// Send a location report.
 	report := store.OwnTracksReport{Type: "location", Lat: 40.7128, Lon: -74.006, Acc: 15, Batt: 80, Tst: time.Now().Unix()}
-	body, _ = json.Marshal(report)
-	req = httptest.NewRequest(http.MethodPost, "/api/v1/owntracks", bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer "+credResp.Token)
-	rec = httptest.NewRecorder()
+	body, _ := json.Marshal(report)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/owntracks", bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d", rec.Code)
 	}
 
-	// Wait for event to be written.
-	time.Sleep(100 * time.Millisecond)
-
-	body = sseRec.Body.Bytes()
-	if len(body) == 0 {
-		t.Fatal("expected sse data, got none")
-	}
-	if !bytes.Contains(body, []byte("data:")) {
-		t.Fatalf("expected sse data: prefix, got %s", body)
-	}
-	if !bytes.Contains(body, []byte("Alice")) {
+	waitFor(t, 2*time.Second, func() bool { return strings.Contains(sseRec.snapshot(), "data:") }, "sse data event")
+	stream := sseRec.snapshot()
+	if !strings.Contains(stream, "Alice") {
 		t.Fatal("expected event to contain person name")
+	}
+	if !strings.Contains(stream, "40.7128") {
+		t.Fatal("expected event to contain latitude")
+	}
+
+	// Cancelling must unblock the handler.
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("sse handler did not stop after context cancellation")
 	}
 
 	_ = db
@@ -721,9 +752,10 @@ func TestRateLimiting(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.DBPath = t.TempDir() + "/test.db"
 	cfg.SessionSecret = "unit-test-session-secret"
-	cfg.RateLimit.Login.Rate = 1
+	// Refill must be negligible within the test window; burst alone gates.
+	cfg.RateLimit.Login.Rate = 0.01
 	cfg.RateLimit.Login.Burst = 1
-	cfg.RateLimit.Ingest.Rate = 1
+	cfg.RateLimit.Ingest.Rate = 0.01
 	cfg.RateLimit.Ingest.Burst = 1
 
 	db, err := store.New(context.Background(), cfg.DBPath)
@@ -1110,7 +1142,8 @@ func TestTrustedProxyRateLimit(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.DBPath = t.TempDir() + "/test.db"
 	cfg.SessionSecret = "unit-test-session-secret"
-	cfg.RateLimit.Login.Rate = 1
+	// Slow refill keeps this deterministic even under -race slowness.
+	cfg.RateLimit.Login.Rate = 0.01
 	cfg.RateLimit.Login.Burst = 1
 	cfg.TrustedProxies = []string{"192.0.2.1/32"}
 
